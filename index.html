@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IC Quote &amp; Proposal Studio</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<link rel="icon" type="image/png" href="/assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://mqrnjtvdscogbjbrcvis.supabase.co" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/config.js"></script>
+<script src="/assets/stack.js"></script>
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<div id="auth" hidden></div>
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <img class="logo only-light" src="/assets/logo-dark-text.png" alt="Influence Craft"><img class="logo only-dark" src="/assets/logo.png" alt="Influence Craft">
+    <nav id="nav" aria-label="Main"></nav>
+    <div class="me" id="me"></div>
+  </aside>
+  <div>
+    <header class="top">
+      <h1><img class="mark" src="/assets/icon.png" alt=""><span id="ttl"></span></h1>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="ar">العربية</button></div>
+        <span id="themeSlot"></span>
+        <div class="who" id="who"></div>
+      </div>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+<nav class="bnav" id="bnav" aria-label="Main" hidden></nav>
+<div id="ovl" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="busy"><div><span class="spin"></span><span id="busyt"></span></div></div>
+<div id="mhost" aria-hidden="true"></div>
+<noscript>This app needs JavaScript.</noscript>
+</body>
+</html>
