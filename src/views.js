@@ -33,7 +33,7 @@ async function boot(){
 async function refreshLists(){try{await Promise.all([loadQuotes(),loadProposals(),loadDash()])}catch(e){fail(e)}}
 
 /* ================= shell ================= */
-const NAV=[['dashboard'],['clients'],['quotes'],['proposals'],['templates',1],['team',1]];
+const NAV=[['dashboard'],['clients'],['quotes'],['proposals'],['templates',1],['team',1],['profile']];
 function go(v){S.view=v;S.pane='ed';if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 function setLang(l){S.lang=l;try{localStorage.setItem('ic-lang',l)}catch(e){}if(S.me&&!$('#app').hidden)render();else toLogin(authMode)}
 function render(){
@@ -42,9 +42,9 @@ function render(){
  if(S.view==='quote'&&!S.draft)S.view='quotes';if(S.view==='proposal'&&!S.pd)S.view='proposals';
  const cur={quote:'quotes',proposal:'proposals'}[S.view]||S.view,items=NAV.filter(n=>!n[1]||isAdmin());
  $('#nav').innerHTML=items.map(([k,a])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span>${a?`<span class="ad">${t('admin')}</span>`:''}</a>`).join('');
- $('#bnav').innerHTML=items.map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span></a>`).join('');
- $('#me').innerHTML=`<span class="av">${esc(initials(me().name))}</span><span><b>${esc(uname(me().id))}</b>${isAdmin()?t('seesAll'):t('seesOwn')}</span><button class="x" data-act="logout" title="${t('signOut')}" aria-label="${t('signOut')}">${ic('out')}</button>`;
- $('#themeSlot').innerHTML=themeBtn();$('#who').innerHTML=`<span class="av sm">${esc(initials(me().name))}</span><span class="wn">${esc(uname(me().id))} · ${isAdmin()?t('roleAdmin'):t('roleSales')}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`;
+ $('#bnav').innerHTML=items.filter(([k])=>k!=='profile').map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span></a>`).join('');
+ $('#me').innerHTML=`<a href="#profile" class="av" title="${t('nav_profile')}">${esc(initials(me().name))}</a><span><b>${esc(uname(me().id))}</b>${isAdmin()?t('seesAll'):t('seesOwn')}</span><button class="x" data-act="logout" title="${t('signOut')}" aria-label="${t('signOut')}">${ic('out')}</button>`;
+ $('#themeSlot').innerHTML=themeBtn();$('#who').innerHTML=`<a href="#profile" class="av sm" title="${t('nav_profile')}" aria-label="${t('nav_profile')}">${esc(initials(me().name))}</a><span class="wn">${esc(uname(me().id))} · ${isAdmin()?t('roleAdmin'):t('roleSales')}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`;
  $$('.top .seg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===L));
  $('#ttl').textContent=t('t_'+S.view);
  $('#view').innerHTML=V[S.view]();
@@ -106,7 +106,7 @@ function rowsDraw(){const L=S.lang,cp=S.cp;if(!$('#crows'))return;
  $('#cmore').innerHTML=cp.total?`<span class="note">${t('ofTotal',{a:num(cp.rows.length),b:num(cp.total)})}</span>${cp.rows.length<cp.total?`<button class="btn sm" data-act="cmore">${t('loadMore')}</button>`:''}`:''}
 V.quotes=()=>`<div class="row sp"><p class="demo" style="margin:0">${isAdmin()?t('allQuotes'):t('yourQuotes')}</p><button class="btn pri" data-act="newq">${t('newq')}</button></div><div class="card mt" style="padding:6px 14px">${qTable(quotes)}</div>`;
 V.proposals=()=>{const L=S.lang;return `<div class="row sp"><p class="demo" style="margin:0;max-width:760px">${t('pList')}</p><button class="btn pri" data-act="newp">${t('newp')}</button></div>
- <div class="card mt" style="padding:6px 14px">${proposals.length?`<table class="stack"><thead><tr><th>${t('col_no')}</th><th>${t('col_client')}</th><th>${t('col_goal')}</th><th>${t('col_lang')}</th><th>${t('col_status')}</th>${isAdmin()?`<th>${t('col_owner')}</th>`:''}<th></th></tr></thead><tbody>${proposals.map(p=>`<tr><td class="nw"><b>${esc(p.no)}</b></td><td><b>${esc(qBrand(p,L))}</b></td><td>${t('G')[p.goal]}</td><td>${p.lang==='ar'?t('langAr'):t('langEn')}</td><td>${pill(p.status,'Qs')}</td>${isAdmin()?`<td>${esc(uname(p.owner))}</td>`:''}<td class="n"><button class="btn sm" data-act="openp" data-id="${p.id}">${t('open')}</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${t('noProps')}</p>`}</div>`};
+ <div class="card mt" style="padding:6px 14px">${proposals.length?`<table class="stack"><thead><tr><th>${t('col_no')}</th><th>${t('col_client')}</th><th>${t('col_goal')}</th><th>${t('col_lang')}</th><th>${t('col_status')}</th>${isAdmin()?`<th>${t('col_owner')}</th>`:''}<th></th></tr></thead><tbody>${proposals.map(p=>`<tr><td class="nw"><b>${esc(p.no)}</b></td><td><b>${esc(qBrand(p,L))}</b></td><td>${t('G')[p.goal]}${p.file?`<br><span class="note">${t('upFile')}</span>`:''}</td><td>${p.lang==='ar'?t('langAr'):t('langEn')}</td><td>${pill(p.status,'Qs')}</td>${isAdmin()?`<td>${esc(uname(p.owner))}</td>`:''}<td class="n"><button class="btn sm" data-act="openp" data-id="${p.id}">${t('open')}</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${t('noProps')}</p>`}</div>`};
 V.templates=()=>`<p class="demo">${t('tplNote')}</p>
  <div class="thumbs">${TPL.map(x=>`<div class="card thumb"><h2>${t('tpl_'+x.id)} <small>${t('quoteTpl')}</small></h2><div class="pages" id="th-${x.id}"></div></div>`).join('')}</div>
  <div class="dgrid"><div class="card"><h2>${t('rateCard')}</h2><table class="mt2"><tbody>${rates.map(r=>`<tr><td>${esc(r[S.lang])}</td><td class="n" style="width:140px"><input type="number" min="0" step="50" data-rate="${r.id}" value="${r.price}" aria-label="${t('price')}" style="min-height:40px;text-align:end"></td></tr>`).join('')}</tbody></table></div>

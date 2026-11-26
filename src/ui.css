@@ -221,3 +221,33 @@ details.prompt pre{white-space:pre-wrap;background:var(--fill);color:var(--ink);
 @media(max-width:340px){.kpis{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ===== uploaded proposal file ===== */
+.upl{margin-top:16px;padding-top:2px;border-top:1px solid var(--sep);border-radius:2px;transition:background .15s}
+.upl.drag{background:var(--accT);outline:2px dashed var(--acc);outline-offset:6px;border-radius:12px}
+.filec{display:flex;gap:12px;align-items:center;text-align:start;padding:12px;border-radius:14px;background:var(--fill)}
+.filec .fi{width:40px;height:48px;border-radius:8px;background:var(--acc);color:var(--onacc);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;letter-spacing:.02em}
+.filec .g{flex:1;min-width:0}.filec .g b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.filec .g small{color:var(--ink2);font-size:13px}
+.filec.big{background:var(--card);padding:18px;max-width:520px;margin:12px auto 0}
+.filec.big .fi{width:52px;height:64px;font-size:13px}
+.fpanel{background:var(--card);border-radius:18px;padding:36px 20px;text-align:center;margin-bottom:16px}
+.fpanel.sm{padding:10px;background:transparent}
+.fpanel.sm .filec{background:var(--card)}
+
+/* ---- validation, visits, profile ---- */
+a.av{text-decoration:none}
+a.av:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.av.lg{width:64px;height:64px;font-size:22px}
+.fe{display:block;font-size:12.5px;line-height:1.45;margin-top:5px;color:var(--ink2);min-height:0}
+.fe:empty{display:none}
+.fe.bad{color:var(--red)}
+.fe.warn{color:var(--orange)}
+input[aria-invalid=true],select[aria-invalid=true]{border-color:var(--red)!important;box-shadow:0 0 0 3px var(--redT)}
+.lnk{background:none;border:0;padding:0;margin-inline-start:6px;color:var(--acc);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.visit{border:1px solid var(--sep);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--card2)}
+.visit .att{margin-top:8px}
+.pgrid{display:grid;gap:16px;grid-template-columns:1fr;max-width:860px}
+.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kp{background:var(--fill);border-radius:12px;padding:12px}
+.kp small{display:block;color:var(--ink2);font-size:12px}
+.kp b{display:block;font-size:22px;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.01em}
+@media (max-width:640px){.kgrid{grid-template-columns:repeat(2,1fr)}.kp b{font-size:19px}}

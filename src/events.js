@@ -13,6 +13,9 @@ document.addEventListener('click',async e=>{
  const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
  try{
  if(act==='close')closeO();
+ if(act==='pickfile')$('#pfile')?.click();
+ if(act==='dlfile')await busy(a,downloadProposalFile);
+ if(act==='rmfile')await busy(a,removeProposalFile);
  if(act==='theme'){S.theme={auto:'light',light:'dark',dark:'auto'}[S.theme];try{localStorage.setItem('ic-theme',S.theme)}catch(err){}applyTheme();$$('[data-act=theme]').forEach(b=>b.outerHTML=themeBtn());toast(t('theme_'+S.theme))}
  if(act==='logout'){await signOut();S.me=null;users=[];clients=[];CMAP={__sample:CMAP.__sample};quotes=[];QC={};proposals=[];closeO();toLogin()}
  if(act==='reboot')boot();
@@ -30,7 +33,7 @@ document.addEventListener('click',async e=>{
  if(act==='newp'){if(!clients.length&&!a.dataset.c){toast(t('pickClient'));clientForm(null);return}closeO();let qid=a.dataset.q;
   if(qid==='cur'){if(!S.draft.id){toast(t('saveFirst'));return}qid=S.draft.id}
   if(qid)await fullQuote(qid);S.pd=newPD(qid);
-  if(a.dataset.c){await ensureClient(a.dataset.c);S.pd.client=a.dataset.c;S.pd.owner=cl(a.dataset.c).owner;S.pd.quote=quotes.find(q=>q.client===a.dataset.c)?.id||'';if(S.pd.quote)await fullQuote(S.pd.quote)}
+  if(a.dataset.c){await ensureClient(a.dataset.c);S.pd.client=a.dataset.c;S.pd.owner=cl(a.dataset.c).owner;S.pd.quote=(a.dataset.q&&a.dataset.q!=='cur'?a.dataset.q:'')||quotes.find(q=>q.client===a.dataset.c)?.id||'';if(S.pd.quote)await fullQuote(S.pd.quote)}
   go('proposal')}
  if(act==='openp'){closeO();await busy(a,async()=>{const p=await fullProposal(a.dataset.id);if(p){S.pd=p;go('proposal')}})}
  if(act==='gen'){S.pd.v++;generate()}
@@ -49,6 +52,7 @@ document.addEventListener('input',e=>{const x=e.target;
 });
 document.addEventListener('change',async e=>{const x=e.target;
  try{
+ if(x.id==='pfile'){const f=x.files?.[0];x.value='';uploadProposalFile(f);return}
  if(x.id==='addrate'&&x.value){const r=rates.find(z=>z.id===x.value);S.draft.items.push(r?{en:r.en,ar:r.ar,tier:r.tier,qty:1,price:r.price,rate:r.id}:{en:S.draft.lang==='ar'?'بند مخصص':'Custom item',ar:'بند مخصص',tier:'',qty:1,price:0,rate:null});x.value='';$('#items').innerHTML=itemsHtml();drawQuote();return}
  if(x.dataset.f==='client'){S.draft.client=x.value;S.draft.owner=cl(x.value).owner;drawQuote();return}
  if(x.dataset.f==='lang'){S.draft.lang=x.value;render();return}
@@ -70,19 +74,13 @@ document.addEventListener('submit',async e=>{const F=e.target;e.preventDefault()
  if(F.id==='forgotF')return busy(btn,async()=>{try{await authFetch('/recover?redirect_to='+qv(location.origin+'/'),{method:'POST',body:JSON.stringify({email:String(f.email).trim()})})}catch(err){}showErr('');F.innerHTML=`<p>${t('resetSent')}</p>`});
  if(F.id==='pwF')return busy(btn,async()=>{if(String(f.password).length<8){showErr(t('pwShort'));return}try{const tk=await token();await authFetch('/user',{method:'PUT',headers:{Authorization:'Bearer '+tk},body:JSON.stringify({password:String(f.password)})});toast(t('pwSaved'));await boot()}catch(err){showErr(t('err',{m:err.message}))}});
  if(F.id==='invF')return busy(btn,async()=>{try{await invoke('admin-users',{action:'invite',email:String(f.email).trim(),role:f.role,full_name:f.full_name||null,full_name_ar:f.full_name_ar||null,redirect_to:location.origin+'/'});F.reset();toast(t('invited',{e:f.email}))}catch(err){toast(err.code==='already_member'?t('already'):t('err',{m:err.message}))}});
- if(F.id==='cf')return busy(btn,async()=>{
-  const em=String(f.email||'').trim();if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){showErr(t('checkEmail'));return}
-  const body={brand_name:f.brand.trim(),brand_name_ar:f.brandAr.trim()||null,contact_name:f.contact.trim(),contact_name_ar:f.contactAr.trim()||null,phone:f.phone.trim(),email:em||null,industry:f.industry,city:f.city.trim()||null,district:f.area.trim()||null,district_ar:f.areaAr.trim()||null};
-  const id=F.dataset.id;
-  try{let row;
-   if(id){row=(await api(`clients?id=eq.${qv(id)}&select=id`,{method:'PATCH',body,prefer:'return=representation'}))[0];await api(`client_social_links?client_id=eq.${qv(id)}`,{method:'DELETE'})}
-   else{if(f.owner)body.owner_id=f.owner;row=(await api('clients?select=id',{method:'POST',body,prefer:'return=representation'}))[0]}
-   const links=['instagram','tiktok','snapchat','website'].map(k=>({client_id:row.id,platform:k,handle:k==='website'?String(f[k]||'').trim().replace(/^https?:\/\//,''):safeHandle(f[k])})).filter(l=>l.handle);
-   if(links.length)await api('client_social_links',{method:'POST',body:links});
-   const fresh=await api(`clients?select=${CLIENT_SEL}&id=eq.${qv(row.id)}`);putClient(mapClient(fresh[0]));
-   closeO();await loadDash();toast(t('cAdded'));if(S.view==='clients')loadClientsPage(true);else if(S.view==='dashboard')render();
-  }catch(err){showErr(err.code==='23505'?t('dupPhone'):t('err',{m:err.message}))}});
+ if(F.id==='cf')return busy(btn,()=>submitClient(F,showErr));
+ if(F.id==='profF')return busy(btn,()=>submitProfile(F,showErr));
+ if(F.id==='myPwF')return busy(btn,()=>submitMyPw(F,showErr));
 });
+document.addEventListener('dragover',e=>{const u=e.target.closest?.('#upl');if(u){e.preventDefault();u.classList.add('drag')}});
+document.addEventListener('dragleave',e=>{const u=e.target.closest?.('#upl');if(u)u.classList.remove('drag')});
+document.addEventListener('drop',e=>{const u=e.target.closest?.('#upl');if(!u)return;e.preventDefault();u.classList.remove('drag');uploadProposalFile(e.dataTransfer?.files?.[0])});
 const route=()=>{const h=location.hash.slice(1);if(S.me&&V[h]&&!['quote','proposal'].includes(h)&&h!==S.view){S.view=h;render()}};
 window.addEventListener('hashchange',route);
 document.fonts?.ready.then(()=>{if(S.me&&['quote','proposal','templates'].includes(S.view))render()});

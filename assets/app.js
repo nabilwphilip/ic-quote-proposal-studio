@@ -16,7 +16,7 @@ try{const l=localStorage.getItem('ic-lang');if(l==='ar'||l==='en')S.lang=l}catch
 const SK='ic-session';
 let SESSION=null;try{SESSION=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}
 const saveSession=s=>{SESSION=s;try{s?localStorage.setItem(SK,JSON.stringify(s)):localStorage.removeItem(SK)}catch(e){}};
-const apiErr=(b,status)=>{const e=new Error(b?.msg||b?.message||b?.error_description||b?.detail||b?.error||('HTTP '+status));e.status=status;e.code=b?.code||b?.error_code||b?.error;return e};
+const apiErr=(b,status)=>{const e=new Error(b?.msg||b?.message||b?.error_description||b?.detail||b?.error||('HTTP '+status));e.status=status;e.code=b?.code||b?.error_code||b?.error;e.details=b?.details||null;e.hint=b?.hint||null;return e};
 const sessFrom=b=>({access_token:b.access_token,refresh_token:b.refresh_token,expires_at:b.expires_at||Math.floor(Date.now()/1000)+(+b.expires_in||3600),user:b.user||null});
 async function authFetch(path,opts={}){
   const r=await fetch(CFG.url+'/auth/v1'+path,{...opts,headers:{apikey:CFG.key,'Content-Type':'application/json',...(opts.headers||{})}});
@@ -35,7 +35,8 @@ async function api(path,{method='GET',body,prefer,count}={}){
   const tk=await token();if(!tk){toLogin();throw apiErr({message:'signed_out'},401)}
   const h={apikey:CFG.key,Authorization:'Bearer '+tk,'Content-Type':'application/json'},p=[];
   if(prefer)p.push(prefer);if(count)p.push('count=exact');if(p.length)h.Prefer=p.join(',');
-  const r=await fetch(CFG.url+'/rest/v1/'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined});
+  const req=()=>fetch(CFG.url+'/rest/v1/'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined});
+  let r;try{r=await req()}catch(e){if(method!=='GET')throw e;await new Promise(z=>setTimeout(z,700));r=await req()}
   if(r.status===401){saveSession(null);toLogin();throw apiErr({message:'signed_out'},401)}
   const txt=await r.text();let b=null;try{b=txt?JSON.parse(txt):null}catch(e){}
   if(!r.ok)throw apiErr(b||{},r.status);
@@ -169,7 +170,7 @@ Object.assign(T.en,{signIn:'Sign in',signingIn:'Signing in…',email:'Email',pas
  editClient:'Edit client',delClient:'Delete client',delConfirm:'Delete this client? Their documents stay in the archive.',deleted:'Deleted',saveChanges:'Save changes',
  lockedClient:'The client of a saved quotation cannot be changed.',aiNotConfigured:'Claude is not connected yet (missing API key on the server), so the built-in engine wrote this draft.',
  noClientsYet:'No clients yet. Add your first client to start quoting.',pickClient:'Add a client first',monthlyS2:'SAR, last 6 months',rateSaved:'Price saved',teamNote2:'Invite people by email. They set their own password from the email link. Admins see everything; sales reps see only their own clients.',
- propNotSaved:'Save the brief first',theme_auto:'Appearance: automatic',theme_light:'Appearance: light',theme_dark:'Appearance: dark'});
+ propNotSaved:'Save the brief first',upTitle:'Upload your own proposal',upHint:'Already have a ready proposal? Upload it as PDF, Word or PowerPoint (up to 20 MB). You can drop the file here.',upChoose:'Choose file',upDoing:'Uploading…',upDone:'Proposal file uploaded',upRemove:'Remove file',upRemoved:'File removed',upOpen:'Download',upTooBig:'The file is larger than 20 MB',upBadType:'Only PDF, Word (.docx) or PowerPoint (.pptx) files',upFile:'Uploaded file',upReplace:'Replace file',upOr:'or',upPanel:'This proposal is an uploaded file',upRmConfirm:'Remove the uploaded file from this proposal?',theme_auto:'Appearance: automatic',theme_light:'Appearance: light',theme_dark:'Appearance: dark'});
 Object.assign(T.ar,{signIn:'تسجيل الدخول',signingIn:'جاري الدخول…',email:'البريد الإلكتروني',password:'كلمة المرور',forgot:'نسيت كلمة المرور؟',sendReset:'إرسال رابط الاستعادة',backToLogin:'العودة لتسجيل الدخول',resetSent:'إذا كان البريد لعضو في الفريق فسيصله رابط الاستعادة.',
  setPw:'تعيين كلمة المرور',setPwSub:'اختر كلمة مرور لإكمال إعداد حسابك.',newPw:'كلمة مرور جديدة (8 أحرف أو أكثر)',savePw:'حفظ كلمة المرور',pwSaved:'تم حفظ كلمة المرور',pwShort:'استخدم 8 أحرف على الأقل',
  badLogin:'البريد أو كلمة المرور غير صحيحة',loginTag:'عروض الأسعار والعروض الفنية بالذكاء الاصطناعي لفريق مبيعات Influence Craft',inactiveT:'حسابك بانتظار الموافقة',inactiveS:'يجب أن يفعّل المدير حسابك قبل أن تظهر لك أي بيانات. تواصل مع مديرك ثم سجّل الدخول مرة أخرى.',
@@ -179,7 +180,7 @@ Object.assign(T.ar,{signIn:'تسجيل الدخول',signingIn:'جاري الد�
  editClient:'تعديل العميل',delClient:'حذف العميل',delConfirm:'حذف هذا العميل؟ تبقى مستنداته في الأرشيف.',deleted:'تم الحذف',saveChanges:'حفظ التعديلات',
  lockedClient:'لا يمكن تغيير عميل عرض سعر محفوظ.',aiNotConfigured:'Claude غير متصل بعد (مفتاح API غير مضاف على الخادم)، فكتب المحرك المدمج هذه المسودة.',
  noClientsYet:'لا يوجد عملاء بعد. أضف أول عميل لبدء عروض الأسعار.',pickClient:'أضف عميلاً أولاً',monthlyS2:'ر.س، آخر 6 أشهر',rateSaved:'تم حفظ السعر',teamNote2:'ادعُ الأعضاء بالبريد الإلكتروني، ويعيّنون كلمة المرور من رابط الدعوة. المدير يرى كل شيء، والمندوب يرى عملاءه فقط.',
- propNotSaved:'احفظ الملخص أولاً',theme_auto:'المظهر: تلقائي',theme_light:'المظهر: فاتح',theme_dark:'المظهر: داكن'});
+ propNotSaved:'احفظ الملخص أولاً',upTitle:'ارفع العرض الفني بنفسك',upHint:'عندك عرض جاهز؟ ارفعه PDF أو Word أو PowerPoint (حتى 20 ميجابايت). ممكن تسحب الملف وتسيبه هنا.',upChoose:'اختر ملف',upDoing:'جاري الرفع…',upDone:'تم رفع ملف العرض',upRemove:'حذف الملف',upRemoved:'تم حذف الملف',upOpen:'تحميل',upTooBig:'حجم الملف أكبر من 20 ميجابايت',upBadType:'مسموح فقط بملفات PDF أو Word (.docx) أو PowerPoint (.pptx)',upFile:'ملف مرفوع',upReplace:'استبدال الملف',upOr:'أو',upPanel:'هذا العرض عبارة عن ملف مرفوع',upRmConfirm:'حذف الملف المرفوع من هذا العرض؟',theme_auto:'المظهر: تلقائي',theme_light:'المظهر: فاتح',theme_dark:'المظهر: داكن'});
 
 /* ================= constants ================= */
 const AVG={Nano:9000,Micro:38000,Macro:170000,Mega:650000};
@@ -192,17 +193,17 @@ const MONTHS={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','N
 let users=[],rates=[],clients=[],CMAP={},quotes=[],QC={},proposals=[];
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 const low=s=>s?String(s).toLowerCase():s;
-const mapUser=p=>({id:p.id,name:p.full_name||p.email,nameAr:p.full_name_ar||p.full_name||p.email,role:p.role,title:p.job_title||'',titleAr:p.job_title_ar||p.job_title||'',phone:p.phone||'',email:p.email,active:p.is_active});
-const mapClient=c=>{const soc={instagram:'',tiktok:'',snapchat:'',website:''};(c.client_social_links||[]).forEach(l=>{if(l.platform in soc)soc[l.platform]=l.handle});
- return{id:c.id,owner:c.owner_id,contact:c.contact_name,contactAr:c.contact_name_ar||'',brand:c.brand_name,brandAr:c.brand_name_ar||'',phone:c.phone,email:c.email||'',industry:c.industry,city:c.city||'',area:c.district||'',areaAr:c.district_ar||'',status:cap(c.stage),soc,created:(c.created_at||'').slice(0,10),notes:c.notes||''}};
+const mapUser=p=>({id:p.id,name:p.full_name||p.email,nameAr:p.full_name_ar||p.full_name||p.email,role:p.role,title:p.job_title||'',titleAr:p.job_title_ar||p.job_title||'',phone:p.phone||'',email:p.email,active:p.is_active,created:(p.created_at||'').slice(0,10)});
+const mapClient=c=>{const soc={instagram:'',tiktok:'',snapchat:'',x:'',website:''};(c.client_social_links||[]).forEach(l=>{if(l.platform in soc)soc[l.platform]=l.handle});
+ return{id:c.id,owner:c.owner_id,contact:c.contact_name,contactAr:c.contact_name_ar||'',brand:c.brand_name,brandAr:c.brand_name_ar||'',phone:c.phone,email:c.email||'',industry:c.industry,city:c.city||'',area:c.district||'',areaAr:c.district_ar||'',status:cap(c.stage),soc,created:(c.created_at||'').slice(0,10),notes:c.notes||'',country:(c.country||'SA').trim(),updatedAt:c.updated_at}};
 const mapQuote=q=>({id:q.id,no:q.number,client:q.client_id,owner:q.owner_id,tpl:q.template_key,status:cap(q.status),date:q.issued_on,valid:q.valid_days,disc:+q.discount_pct,vat:+(q.vat_pct??15),lang:q.language,
  terms:{en:q.terms_en??'',ar:q.terms_ar??''},notes:{en:q.notes_en??'',ar:q.notes_ar??''},total:+q.total,version:q.version,brand:q.clients?.brand_name,brandAr:q.clients?.brand_name_ar,
  items:(q.quotation_items||[]).slice().sort((a,b)=>a.position-b.position).map(i=>({en:i.description_en,ar:i.description_ar||i.description_en,tier:cap(i.tier)||'',qty:+i.qty,price:+i.unit_price,rate:i.rate_item_id||null})),full:!!q.quotation_items});
 const mapProp=p=>({id:p.id,no:p.number,client:p.client_id,quote:p.quotation_id||'',owner:p.owner_id,goal:p.goal,start:p.start_date,weeks:p.weeks,notes:p.notes||'',lang:p.language,status:cap(p.status),
- ai:p.content&&Object.keys(p.content).length?p.content:null,src:p.ai_source,version:p.version,brand:p.clients?.brand_name,brandAr:p.clients?.brand_name_ar,v:0});
+ ai:p.content&&Object.keys(p.content).length?p.content:null,file:p.file_path?{path:p.file_path,name:p.file_name||'proposal',size:+p.file_size||0,mime:p.file_mime||''}:null,src:p.ai_source,version:p.version,brand:p.clients?.brand_name,brandAr:p.clients?.brand_name_ar,v:0});
 const CLIENT_SEL='*,client_social_links(platform,handle)';
 const QUOTE_LIST='id,number,client_id,owner_id,template_key,status,issued_on,valid_days,discount_pct,vat_pct,language,total,version,clients(brand_name,brand_name_ar)';
-const PROP_LIST='id,number,client_id,quotation_id,owner_id,goal,start_date,weeks,notes,language,status,ai_source,version,clients(brand_name,brand_name_ar)';
+const PROP_LIST='id,number,client_id,quotation_id,owner_id,goal,start_date,weeks,notes,language,status,ai_source,version,file_path,file_name,file_size,file_mime,clients(brand_name,brand_name_ar)';
 const putClient=c=>{CMAP[c.id]=c;const i=clients.findIndex(x=>x.id===c.id);if(i<0)clients.unshift(c);else clients[i]=c;return c};
 async function loadUsers(){users=(await api('profiles?select=*&order=full_name'))?.map(mapUser)||[]}
 async function loadRates(){rates=(await api('rate_card_items?select=*&order=sort_order'))?.map(r=>({id:r.id,code:r.code,en:r.name_en,ar:r.name_ar,tier:cap(r.tier)||'',price:+r.unit_price,active:r.is_active}))||[]}
@@ -228,17 +229,17 @@ const tot=q=>{const sub=q.items.reduce((a,i)=>a+(+i.qty||0)*(+i.price||0),0),d=M
 const qTotal=q=>q.full?tot(q).total:q.total;
 const qBrand=(q,L)=>{const c=CMAP[q.client];return c?brandL(c,L):(L==='ar'&&q.brandAr?q.brandAr:q.brand||'')};
 const toast=m=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('show'),3600)};
-const fail=e=>{console.error(e);if(e?.status===401)return;toast(e?.code==='23505'?t('dupPhone'):e?.code==='40001'?t('conflict'):t('err',{m:e?.message||e}))};
+const fail=e=>{console.error(e);if(e?.status===401)return;toast(errText(e))};
 const pill=(s,map)=>`<span class="pill ${esc(s)}">${esc(t(map)[s]||s)}</span>`;
 const ICONS={dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
 clients:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
 quotes:'<path d="M6 2.5h8l4.5 4.5V21H5.5V2.5zM14 2.5V7h4.5M8.5 12h7M8.5 16h7"/>',
 proposals:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
 templates:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',team:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/>',
-money:'<path d="M3 7h18v10H3zM7 7v10M17 7v10"/><circle cx="12" cy="12" r="2"/>',trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8 20h8"/>',pct:'<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'};
+money:'<path d="M3 7h18v10H3zM7 7v10M17 7v10"/><circle cx="12" cy="12" r="2"/>',trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8 20h8"/>',pct:'<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',up:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',profile:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.3-2.2 3.2-3.3 5.5-3.3s4.2 1.1 5.5 3.3"/>'};
 const ic=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 const safeHandle=h=>String(h||'').replace(/^@/,'').replace(/[^\w.\-]/g,'');
-const socLinks=s=>{const u={instagram:h=>'https://instagram.com/'+safeHandle(h),tiktok:h=>'https://www.tiktok.com/@'+safeHandle(h),snapchat:h=>'https://www.snapchat.com/add/'+safeHandle(h),website:h=>'https://'+String(h).replace(/^https?:\/\//,'').replace(/[\s"'<>]/g,'')},L={instagram:'IG',tiktok:'TikTok',snapchat:'Snap',website:'Web'};
+const socLinks=s=>{const u={instagram:h=>'https://instagram.com/'+safeHandle(h),tiktok:h=>'https://www.tiktok.com/@'+safeHandle(h),snapchat:h=>'https://www.snapchat.com/add/'+safeHandle(h),x:h=>'https://x.com/'+safeHandle(h),website:h=>'https://'+String(h).replace(/^https?:\/\//,'').replace(/[\s"'<>]/g,'')},L={instagram:'IG',tiktok:'TikTok',snapchat:'Snap',x:'X',website:'Web'};
  return `<span class="soc">${Object.keys(L).filter(k=>s?.[k]).map(k=>`<a href="${esc(u[k](s[k]))}" target="_blank" rel="noopener noreferrer" title="${esc(s[k])}">${L[k]}</a>`).join('')||`<span class="note">${t('none')}</span>`}</span>`};
 let DL=null;
 const mUI=(n,L)=>L==='ar'?`${num(n)}<span class="cur">ر.س</span>`:`<span class="cur">SAR</span>${num(n)}`;
@@ -285,7 +286,7 @@ async function boot(){
 async function refreshLists(){try{await Promise.all([loadQuotes(),loadProposals(),loadDash()])}catch(e){fail(e)}}
 
 /* ================= shell ================= */
-const NAV=[['dashboard'],['clients'],['quotes'],['proposals'],['templates',1],['team',1]];
+const NAV=[['dashboard'],['clients'],['quotes'],['proposals'],['templates',1],['team',1],['profile']];
 function go(v){S.view=v;S.pane='ed';if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 function setLang(l){S.lang=l;try{localStorage.setItem('ic-lang',l)}catch(e){}if(S.me&&!$('#app').hidden)render();else toLogin(authMode)}
 function render(){
@@ -294,9 +295,9 @@ function render(){
  if(S.view==='quote'&&!S.draft)S.view='quotes';if(S.view==='proposal'&&!S.pd)S.view='proposals';
  const cur={quote:'quotes',proposal:'proposals'}[S.view]||S.view,items=NAV.filter(n=>!n[1]||isAdmin());
  $('#nav').innerHTML=items.map(([k,a])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span>${a?`<span class="ad">${t('admin')}</span>`:''}</a>`).join('');
- $('#bnav').innerHTML=items.map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span></a>`).join('');
- $('#me').innerHTML=`<span class="av">${esc(initials(me().name))}</span><span><b>${esc(uname(me().id))}</b>${isAdmin()?t('seesAll'):t('seesOwn')}</span><button class="x" data-act="logout" title="${t('signOut')}" aria-label="${t('signOut')}">${ic('out')}</button>`;
- $('#themeSlot').innerHTML=themeBtn();$('#who').innerHTML=`<span class="av sm">${esc(initials(me().name))}</span><span class="wn">${esc(uname(me().id))} · ${isAdmin()?t('roleAdmin'):t('roleSales')}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`;
+ $('#bnav').innerHTML=items.filter(([k])=>k!=='profile').map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span></a>`).join('');
+ $('#me').innerHTML=`<a href="#profile" class="av" title="${t('nav_profile')}">${esc(initials(me().name))}</a><span><b>${esc(uname(me().id))}</b>${isAdmin()?t('seesAll'):t('seesOwn')}</span><button class="x" data-act="logout" title="${t('signOut')}" aria-label="${t('signOut')}">${ic('out')}</button>`;
+ $('#themeSlot').innerHTML=themeBtn();$('#who').innerHTML=`<a href="#profile" class="av sm" title="${t('nav_profile')}" aria-label="${t('nav_profile')}">${esc(initials(me().name))}</a><span class="wn">${esc(uname(me().id))} · ${isAdmin()?t('roleAdmin'):t('roleSales')}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`;
  $$('.top .seg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===L));
  $('#ttl').textContent=t('t_'+S.view);
  $('#view').innerHTML=V[S.view]();
@@ -358,7 +359,7 @@ function rowsDraw(){const L=S.lang,cp=S.cp;if(!$('#crows'))return;
  $('#cmore').innerHTML=cp.total?`<span class="note">${t('ofTotal',{a:num(cp.rows.length),b:num(cp.total)})}</span>${cp.rows.length<cp.total?`<button class="btn sm" data-act="cmore">${t('loadMore')}</button>`:''}`:''}
 V.quotes=()=>`<div class="row sp"><p class="demo" style="margin:0">${isAdmin()?t('allQuotes'):t('yourQuotes')}</p><button class="btn pri" data-act="newq">${t('newq')}</button></div><div class="card mt" style="padding:6px 14px">${qTable(quotes)}</div>`;
 V.proposals=()=>{const L=S.lang;return `<div class="row sp"><p class="demo" style="margin:0;max-width:760px">${t('pList')}</p><button class="btn pri" data-act="newp">${t('newp')}</button></div>
- <div class="card mt" style="padding:6px 14px">${proposals.length?`<table class="stack"><thead><tr><th>${t('col_no')}</th><th>${t('col_client')}</th><th>${t('col_goal')}</th><th>${t('col_lang')}</th><th>${t('col_status')}</th>${isAdmin()?`<th>${t('col_owner')}</th>`:''}<th></th></tr></thead><tbody>${proposals.map(p=>`<tr><td class="nw"><b>${esc(p.no)}</b></td><td><b>${esc(qBrand(p,L))}</b></td><td>${t('G')[p.goal]}</td><td>${p.lang==='ar'?t('langAr'):t('langEn')}</td><td>${pill(p.status,'Qs')}</td>${isAdmin()?`<td>${esc(uname(p.owner))}</td>`:''}<td class="n"><button class="btn sm" data-act="openp" data-id="${p.id}">${t('open')}</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${t('noProps')}</p>`}</div>`};
+ <div class="card mt" style="padding:6px 14px">${proposals.length?`<table class="stack"><thead><tr><th>${t('col_no')}</th><th>${t('col_client')}</th><th>${t('col_goal')}</th><th>${t('col_lang')}</th><th>${t('col_status')}</th>${isAdmin()?`<th>${t('col_owner')}</th>`:''}<th></th></tr></thead><tbody>${proposals.map(p=>`<tr><td class="nw"><b>${esc(p.no)}</b></td><td><b>${esc(qBrand(p,L))}</b></td><td>${t('G')[p.goal]}${p.file?`<br><span class="note">${t('upFile')}</span>`:''}</td><td>${p.lang==='ar'?t('langAr'):t('langEn')}</td><td>${pill(p.status,'Qs')}</td>${isAdmin()?`<td>${esc(uname(p.owner))}</td>`:''}<td class="n"><button class="btn sm" data-act="openp" data-id="${p.id}">${t('open')}</button></td></tr>`).join('')}</tbody></table>`:`<p class="note">${t('noProps')}</p>`}</div>`};
 V.templates=()=>`<p class="demo">${t('tplNote')}</p>
  <div class="thumbs">${TPL.map(x=>`<div class="card thumb"><h2>${t('tpl_'+x.id)} <small>${t('quoteTpl')}</small></h2><div class="pages" id="th-${x.id}"></div></div>`).join('')}</div>
  <div class="dgrid"><div class="card"><h2>${t('rateCard')}</h2><table class="mt2"><tbody>${rates.map(r=>`<tr><td>${esc(r[S.lang])}</td><td class="n" style="width:140px"><input type="number" min="0" step="50" data-rate="${r.id}" value="${r.price}" aria-label="${t('price')}" style="min-height:40px;text-align:end"></td></tr>`).join('')}</tbody></table></div>
@@ -552,14 +553,46 @@ V.proposal=()=>{const p=S.pd,qs=quotes.filter(q=>q.client===p.client),opts=clien
  <label class="f">${t('f_goal')}<select data-p="goal">${GOALS.map(g=>`<option value="${g}" ${g===p.goal?'selected':''}>${t('G')[g]}</option>`).join('')}</select></label></div>
  <div class="fg mt2"><label class="f">${t('f_start')}<input type="date" data-p="start" value="${p.start}"></label><label class="f">${t('f_weeks')}<input type="number" min="3" max="12" data-p="weeks" value="${p.weeks}"></label></div>
  <label class="f mt2">${t('f_ainotes')}<textarea data-p="notes" maxlength="2000" placeholder="${t('ainotesPh')}">${esc(p.notes)}</textarea></label>
- <div class="row mt"><button class="btn pri" data-act="gen" id="genb">${ic('proposals')}${p.ai?t('regenAll'):t('gen')}</button>${p.ai?`<button class="btn" data-act="savep">${t('saveP')}</button><button class="btn" data-act="sendp">${t('markSent')}</button><button class="btn dark" data-act="pdfp">${ic('dl')}${t('pdf')}</button>`:''}</div>
+ <div class="row mt"><button class="btn pri" data-act="gen" id="genb">${ic('proposals')}${p.ai?t('regenAll'):t('gen')}</button>${p.ai||p.file?`<button class="btn" data-act="savep">${t('saveP')}</button><button class="btn" data-act="sendp">${t('markSent')}</button>`:''}${p.ai?`<button class="btn dark" data-act="pdfp">${ic('dl')}${t('pdf')}</button>`:''}</div>
+ ${uploadBlock(p)}
  <div class="aistat ${p.ai?'ok':''}" id="aistat">${esc(p.ai?(p.msg||t('aiReady')):t('aiIdle'))}</div>
  ${p.ai?`<div class="sec-t">${t('regen')}</div><div class="chips">${Object.keys(SKEYS).map(k=>`<button class="chip" data-regen="${k}">${dd(S.lang,'SEC')[SECK.indexOf(k)]}</button>`).join('')}</div>`:''}
  <details class="prompt"><summary>${t('prompt')}</summary><pre id="ptxt">${esc(promptFor(p))}</pre></details>
  </div><div class="paper"><div class="bar2"><span id="pcount"></span>${p.ai?`<button class="btn sm dark" data-act="pdfp">${ic('dl')}${t('pdf')}</button>`:''}</div><div class="pages" id="pv"></div></div></div>`};
+const fsize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const fext=f=>(f.name.split('.').pop()||'').toUpperCase();
+const fileCard=(f,big)=>`<div class="filec${big?' big':''}"><span class="fi">${esc(fext(f))}</span><span class="g"><b>${esc(f.name)}</b><small>${esc(fext(f))} · ${fsize(f.size)}</small></span><button class="btn sm" data-act="dlfile">${ic('dl')}${t('upOpen')}</button></div>`;
+function uploadBlock(p){return `<div class="upl" id="upl"><div class="sec-t">${t('upTitle')}</div>${p.file?`${fileCard(p.file)}<div class="row mt2"><button class="btn sm" data-act="pickfile">${t('upReplace')}</button><button class="btn sm" data-act="rmfile">${t('upRemove')}</button></div>`:`<p class="note">${t('upHint')}</p><button class="btn" data-act="pickfile">${ic('up')}${t('upChoose')}</button>`}<input type="file" id="pfile" accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden></div>`}
+const UP_MIME={pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
+async function storageFetch(path,opts={}){const tk=await token();if(!tk){toLogin();throw apiErr({message:'signed_out'},401)}
+ const r=await fetch(CFG.url+'/storage/v1/'+path,{...opts,headers:{apikey:CFG.key,Authorization:'Bearer '+tk,...(opts.headers||{})}});
+ if(!r.ok){const b=await r.json().catch(()=>({}));throw apiErr({message:b.message||b.error,code:b.statusCode||b.error},r.status)}return r}
+let uploading=false;
+async function uploadProposalFile(file){const p=S.pd;if(!file||uploading)return;
+ const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=UP_MIME[ext];
+ if(!mime||(file.type&&file.type!==mime&&file.type!=='application/octet-stream')){toast(t('upBadType'));return}
+ if(file.size>20*1048576){toast(t('upTooBig'));return}
+ uploading=true;$('#busyt').textContent=t('upDoing');$('#busy').classList.add('show');
+ try{if(!(await saveProposal(true)))return;
+  const path=`${S.org.id}/${p.id}/${Date.now()}.${ext}`,old=p.file?.path;
+  await storageFetch('object/proposal-files/'+path,{method:'POST',headers:{'Content-Type':mime,'x-upsert':'true','cache-control':'3600'},body:file});
+  await api(`proposals?id=eq.${qv(p.id)}`,{method:'PATCH',body:{file_path:path,file_name:file.name.slice(0,200),file_size:file.size,file_mime:mime,file_uploaded_at:new Date().toISOString()}});
+  if(old&&old!==path)storageFetch('object/proposal-files',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[old]})}).catch(()=>{});
+  p.file={path,name:file.name,size:file.size,mime};await refreshLists();toast(t('upDone'))}
+ catch(e){fail(e)}
+ finally{uploading=false;$('#busy').classList.remove('show');if(S.pd===p&&S.view==='proposal')render()}}
+async function downloadProposalFile(){const f=S.pd?.file;if(!f)return;
+ const r=await storageFetch('object/authenticated/proposal-files/'+f.path);const blob=await r.blob();
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function removeProposalFile(){const p=S.pd;if(!p.file||!window.confirm(t('upRmConfirm')))return;
+ await api(`proposals?id=eq.${qv(p.id)}`,{method:'PATCH',body:{file_path:null,file_name:null,file_size:null,file_mime:null,file_uploaded_at:null}});
+ storageFetch('object/proposal-files',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[p.file.path]})}).catch(()=>{});
+ p.file=null;await refreshLists();toast(t('upRemoved'));render()}
 function drawProposal(){const pv=$('#pv');if(!pv)return;const p=S.pd;
+ if(!p.ai&&p.file){pv.innerHTML=`<div class="fpanel"><p class="note">${t('upPanel')}</p>${fileCard(p.file,true)}</div>`;$('#pcount').textContent='';return}
  if(!p.ai){pv.innerHTML=`<div class="pgw" style="width:100%;aspect-ratio:794/1123;display:grid;place-items:center;color:#5A6389;padding:30px;text-align:center">${esc(t('aiIdle'))}</div>`;$('#pcount').textContent='';return}
- const pages=proposalPages(p);showPages(pv,pages);ro.observe(pv);$('#pcount').textContent=t('pagesN',{n:pages.length})}
+ const pages=proposalPages(p);showPages(pv,pages);ro.observe(pv);$('#pcount').textContent=t('pagesN',{n:pages.length});
+ if(p.file)pv.insertAdjacentHTML('afterbegin',`<div class="fpanel sm">${fileCard(p.file)}</div>`)}
 const propBody=p=>({quotation_id:p.quote||null,language:p.lang,goal:p.goal,start_date:p.start,weeks:Math.min(12,Math.max(3,+p.weeks||4)),notes:p.notes||null,content:p.ai||{},ai_source:p.src||null,status:p.status.toLowerCase()});
 async function saveProposal(quiet){const p=S.pd;
  try{if(!p.id){const r=await api('proposals?select=*',{method:'POST',body:{client_id:p.client,...propBody(p)},prefer:'return=representation'});p.id=r[0].id;p.no=r[0].number;p.owner=r[0].owner_id}
@@ -579,29 +612,197 @@ async function generate(keys){const p=S.pd;if(generating)return;generating=true;
  finally{generating=false;if(S.pd===p&&S.view==='proposal')render()}}
 
 /* ================= modals ================= */
+/* openClient / clientForm live in extra.js */
+const closeO=()=>{$('#ovl').classList.remove('show');$('#ovl').innerHTML=''};
+
+/* ================= validation, duplicates, returning clients, profile ================= */
+Object.assign(T.en,{nav_profile:'My profile',t_profile:'My profile',
+ f_country:'Country',f_x:'X (Twitter)',
+ v_brand:'Enter the brand name',v_contact:'Enter the contact name',v_phone:'Enter a valid phone number (e.g. 05x xxx xxxx or +966 5x xxx xxxx)',
+ v_email:'Enter a valid email (name@company.com)',v_social:'This {p} account is not valid',v_long:'One of the fields is too long',
+ d_mine:'Already registered: {b}',d_other:'Already registered with {o}. Ask them or your admin to transfer the client.',d_brand:'A similar brand already exists{b}',
+ d_open:'Open client',d_newq:'New quotation for them',d_block:'Fix the highlighted fields — duplicates are not allowed.',d_fix:'Fix the highlighted fields first.',cConflict:'Someone else changed this client. Close and open it again.',
+ checking:'Checking…',offline:'No connection — nothing was saved. Check the internet and try again.',
+ field_phone:'phone number',field_email:'email',
+ visits:'Visits',visitN:'Visit {n}',newVisit:'New visit · quotation',propForVisit:'Proposal for this visit',noVisits:'No quotations yet — start the first visit.',otherProps:'Other proposals',
+ returning:'Returning client',visitsCount:'{n} visits',
+ prof_info:'Personal information',prof_name:'Full name *',prof_nameAr:'Name (Arabic)',prof_title:'Job title',prof_titleAr:'Job title (Arabic)',prof_phone:'Mobile',
+ prof_role:'Role',prof_since:'Member since',prof_save:'Save profile',prof_saved:'Profile updated',prof_dupPhone:'This mobile number is already used by another team member',
+ prof_pw:'Change password',prof_pw1:'New password',prof_pw2:'Confirm new password',prof_pwRule:'8+ characters with letters and numbers',prof_pwMismatch:'The two passwords do not match',prof_pwWeak:'Use 8+ characters with at least one letter and one number',
+ prof_stats:'My numbers',prof_emailNote:'Email is your sign-in and can only be changed by an admin.',
+ st_clients:'Clients',st_quotes:'Quotations',st_props:'Proposals',st_won:'Won value',cSaved:'Client updated'});
+Object.assign(T.ar,{nav_profile:'ملفي الشخصي',t_profile:'ملفي الشخصي',
+ f_country:'الدولة',f_x:'X (تويتر)',
+ v_brand:'أدخل اسم العلامة التجارية',v_contact:'أدخل اسم المسؤول',v_phone:'أدخل رقم جوال صحيح (مثال 05x xxx xxxx أو ‎+966 5x xxx xxxx)',
+ v_email:'أدخل بريدًا إلكترونيًا صحيحًا (name@company.com)',v_social:'حساب {p} غير صحيح',v_long:'أحد الحقول أطول من المسموح',
+ d_mine:'مسجّل بالفعل: {b}',d_other:'مسجّل بالفعل لدى {o}. تواصل معه أو مع الأدمن لنقل العميل.',d_brand:'توجد علامة تجارية مشابهة{b}',
+ d_open:'فتح العميل',d_newq:'عرض سعر جديد له',d_block:'صحّح الحقول المحددة — لا يُسمح بالتكرار.',d_fix:'صحّح الحقول المحددة أولاً.',cConflict:'قام شخص آخر بتعديل هذا العميل. أغلقه وافتحه مرة أخرى.',
+ checking:'جاري التحقق…',offline:'لا يوجد اتصال — لم يتم حفظ أي شيء. تأكد من الإنترنت وحاول مرة أخرى.',
+ field_phone:'رقم الجوال',field_email:'البريد',
+ visits:'الزيارات',visitN:'الزيارة {n}',newVisit:'زيارة جديدة · عرض سعر',propForVisit:'عرض فني لهذه الزيارة',noVisits:'لا توجد عروض أسعار بعد — ابدأ أول زيارة.',otherProps:'عروض فنية أخرى',
+ returning:'عميل عائد',visitsCount:'{n} زيارات',
+ prof_info:'البيانات الشخصية',prof_name:'الاسم الكامل *',prof_nameAr:'الاسم (عربي)',prof_title:'المسمى الوظيفي',prof_titleAr:'المسمى الوظيفي (عربي)',prof_phone:'الجوال',
+ prof_role:'الصلاحية',prof_since:'عضو منذ',prof_save:'حفظ الملف',prof_saved:'تم تحديث الملف الشخصي',prof_dupPhone:'رقم الجوال مستخدم بالفعل لعضو آخر في الفريق',
+ prof_pw:'تغيير كلمة المرور',prof_pw1:'كلمة المرور الجديدة',prof_pw2:'تأكيد كلمة المرور',prof_pwRule:'8 أحرف أو أكثر تحتوي على حروف وأرقام',prof_pwMismatch:'كلمتا المرور غير متطابقتين',prof_pwWeak:'استخدم 8 أحرف أو أكثر تحتوي على حرف ورقم على الأقل',
+ prof_stats:'أرقامي',prof_emailNote:'البريد هو اسم الدخول ولا يغيّره إلا الأدمن.',
+ st_clients:'العملاء',st_quotes:'عروض الأسعار',st_props:'العروض الفنية',st_won:'قيمة المكسوب',cSaved:'تم تحديث بيانات العميل'});
+
+const COUNTRIES=[['SA','Saudi Arabia','السعودية'],['EG','Egypt','مصر'],['AE','UAE','الإمارات'],['KW','Kuwait','الكويت'],['QA','Qatar','قطر'],['BH','Bahrain','البحرين'],['OM','Oman','عُمان'],['JO','Jordan','الأردن']];
+const SOC=['instagram','tiktok','snapchat','x','website'];
+const SOC_L={instagram:'Instagram',tiktok:'TikTok',snapchat:'Snapchat',x:'X',website:'Website'};
+
+/* --- mirrors of the database rules (instant feedback; the database stays the final judge) --- */
+function normPhone(p,cc){let d=String(p||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);cc=cc||'SA';
+ if((cc==='SA'||cc==='AUTO')&&/^05\d{8}$/.test(d))return'966'+d.slice(1);
+ if(cc==='SA'&&/^5\d{8}$/.test(d))return'966'+d;
+ if(cc==='SA'&&/^01[1-9]\d{6}$/.test(d))return'966'+d.slice(1);
+ if((cc==='EG'||cc==='AUTO')&&/^01[0125]\d{8}$/.test(d))return'20'+d.slice(1);
+ if(cc==='EG'&&/^1[0125]\d{8}$/.test(d))return'20'+d;
+ if(cc==='EG'&&/^0[2-9]\d{7,8}$/.test(d))return'20'+d.slice(1);
+ if(cc==='AE'&&/^05\d{8}$/.test(d))return'971'+d.slice(1);
+ if(cc==='AE'&&/^0[2-9]\d{7}$/.test(d))return'971'+d.slice(1);
+ if(/^9660\d{9}$/.test(d))return'966'+d.slice(4);
+ if(/^200\d{9,10}$/.test(d))return'20'+d.slice(3);
+ if(/^9710\d{8,9}$/.test(d))return'971'+d.slice(4);
+ return d}
+const phoneOk=n=>/^[1-9]\d{7,14}$/.test(n)&&(!/^966/.test(n)||/^966(5\d{8}|1[1-9]\d{7}|800\d{7}|9200\d{5})$/.test(n))&&(!/^20/.test(n)||/^20(1[0125]\d{8}|[2-9]\d{7,8})$/.test(n))&&(!/^971/.test(n)||/^971(5\d{8}|[2-9]\d{7}|800\d{2,9})$/.test(n));
+const emailOk=e=>/^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,24}$/.test(e)&&e.length<=254&&!/\.\./.test(e);
+function normHandle(pl,h){let s=String(h||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^(www\.|m\.|mobile\.|vm\.)/,'').replace(/[?#].*$/,'');
+ if(pl==='website')return s.split('/')[0].replace(/:\d+$/,'');
+ s=s.replace(/^(instagram\.com|instagr\.am|tiktok\.com|snapchat\.com|x\.com|twitter\.com|youtube\.com|youtu\.be)\//,'').replace(/^(add|@|c|user|channel)\//,'').replace(/^@/,'');return s.split('/')[0]}
+const handleOk=(pl,n)=>!!n&&({instagram:/^[a-z0-9._]{1,30}$/.test(n)&&!/^\.|\.$|\.\./.test(n),tiktok:/^[a-z0-9._]{2,24}$/.test(n)&&!/\.$/.test(n),snapchat:/^[a-z][a-z0-9._-]{2,14}$/.test(n),x:/^[a-z0-9_]{1,15}$/.test(n),
+ website:/^([a-z0-9\u00a1-\uffff]([a-z0-9\u00a1-\uffff-]*[a-z0-9\u00a1-\uffff])?\.)+[a-z\u00a1-\uffff]{2,24}$/.test(n)}[pl]??n.length<=200);
+
+/* --- one place that turns any error into a clear sentence --- */
+function errText(e){
+ if(e instanceof TypeError||/Failed to fetch|NetworkError|Load failed/i.test(e?.message||''))return t('offline');
+ if(e?.code==='23505'){const d=dupList(e);if(d.length)return d.map(x=>dupMsg(x)).join(' · ');return /profiles_org_phone/.test(e?.message||'')?t('prof_dupPhone'):t('dupPhone')}
+ if(e?.code==='40001')return t('conflict');
+ if(e?.code==='22023')return valMsg(e.message);
+ return t('err',{m:e?.message||e})}
+const dupList=e=>{try{const d=JSON.parse(e?.details||'[]');return Array.isArray(d)?d:[]}catch(x){return[]}};
+const valMsg=m=>{m=String(m||'');if(m==='brand_required')return t('v_brand');if(m==='contact_required')return t('v_contact');if(m==='invalid_phone')return t('v_phone');if(m==='invalid_email')return t('v_email');
+ if(m.startsWith('invalid_social:'))return t('v_social',{p:SOC_L[m.split(':')[1]]||m.split(':')[1]});if(m==='too_long')return t('v_long');if(m==='name_required')return t('v_contact');return m};
+const fieldOf=m=>{m=String(m||'');return m==='brand_required'?'brand':m==='contact_required'?'contact':m==='invalid_phone'?'phone':m==='invalid_email'?'email':m.startsWith('invalid_social:')?m.split(':')[1]:null};
+function dupMsg(d,withActions){
+ if(d.field==='brand')return t('d_brand',{b:d.mine&&d.brand?': '+esc(d.brand):(d.owner?' · '+esc(d.owner):'')});
+ const txt=d.mine?t('d_mine',{b:esc(d.brand||'')}):t('d_other',{o:esc(d.owner||'—')});
+ return withActions&&d.mine&&d.id?`${txt} <button type="button" class="lnk" data-act="client" data-id="${esc(d.id)}">${t('d_open')}</button> <button type="button" class="lnk" data-act="newq" data-c="${esc(d.id)}">${t('d_newq')}</button>`:txt}
+
+/* --- client form with live checks --- */
+function clientForm(c){const e=c||{soc:{},country:'SA'},v=k=>esc(e[k]||''),L=S.lang;
+ const fe=k=>`<small class="fe" data-fe="${k}" aria-live="polite"></small>`;
+ $('#ovl').innerHTML=`<form class="modal" id="cf" data-id="${e.id||''}" data-upd="${esc(e.updatedAt||'')}" novalidate><div class="row sp"><h2 style="font-size:20px">${c?t('editClient'):t('addc')}</h2><button type="button" class="btn sm" data-act="close">${t('cancel')}</button></div>
+ <div class="fg mt"><label class="f">${t('f_brand')}<input name="brand" required maxlength="200" autocomplete="organization" value="${v('brand')}">${fe('brand')}</label><label class="f">${t('f_brandAr')}<input name="brandAr" dir="rtl" maxlength="200" value="${v('brandAr')}"></label>
+ <label class="f">${t('f_contact')}<input name="contact" required maxlength="200" autocomplete="name" value="${v('contact')}">${fe('contact')}</label><label class="f">${t('f_contact').replace(' *','')} (ع)<input name="contactAr" dir="rtl" maxlength="200" value="${v('contactAr')}"></label>
+ <label class="f">${t('f_country')}<select name="country">${COUNTRIES.map(([k,en,ar])=>`<option value="${k}" ${(e.country||'SA')===k?'selected':''}>${L==='ar'?ar:en}</option>`).join('')}</select></label>
+ <label class="f">${t('f_phone')}<input name="phone" required placeholder="05x xxx xxxx" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="30" value="${v('phone')}">${fe('phone')}</label>
+ <label class="f">${t('f_email')}<input name="email" type="email" dir="ltr" maxlength="254" autocomplete="email" value="${v('email')}">${fe('email')}</label>
+ <label class="f">${t('f_industry')}<select name="industry">${Object.entries(t('I')).map(([k,x])=>`<option value="${k}" ${e.industry===k?'selected':''}>${x}</option>`).join('')}</select></label><label class="f">${t('f_city')}<input name="city" placeholder="Riyadh" maxlength="100" value="${v('city')}"></label>
+ <label class="f">${t('f_area')}<input name="area" maxlength="100" value="${v('area')}"></label><label class="f">${t('f_area')} (ع)<input name="areaAr" dir="rtl" maxlength="100" value="${v('areaAr')}"></label>
+ ${isAdmin()&&!c?`<label class="f">${t('f_owner')}<select name="owner">${users.filter(u=>u.active).map(u=>`<option value="${u.id}" ${u.id===me().id?'selected':''}>${esc(uname(u.id))}</option>`).join('')}</select></label>`:''}</div>
+ <div class="sec-t">${t('socialH')}</div><div class="fg">${SOC.map(k=>`<label class="f">${k==='x'?t('f_x'):SOC_L[k]}<input name="${k}" dir="ltr" maxlength="200" value="${esc(e.soc?.[k]||'')}" placeholder="${k==='website'?'brand.sa':'@brandname or link'}">${fe(k)}</label>`).join('')}</div>
+ <p class="aerr" id="cferr" role="alert"></p><div class="row mt"><button class="btn pri" type="submit">${c?t('saveChanges'):t('saveClient')}</button><span class="note" id="cfchk"></span></div></form>`;
+ $('#ovl').classList.add('show');$('#cf input').focus()}
+
+const cfData=F=>{const f=Object.fromEntries(new FormData(F)),soc={};SOC.forEach(k=>{const x=String(f[k]||'').trim();if(x)soc[k]=x});
+ return{id:F.dataset.id||null,updated_at:F.dataset.upd||null,brand_name:String(f.brand||'').trim(),brand_name_ar:String(f.brandAr||'').trim()||null,contact_name:String(f.contact||'').trim(),contact_name_ar:String(f.contactAr||'').trim()||null,
+  phone:String(f.phone||'').trim(),country:f.country||'SA',email:String(f.email||'').trim().toLowerCase()||null,industry:f.industry,city:String(f.city||'').trim()||null,district:String(f.area||'').trim()||null,district_ar:String(f.areaAr||'').trim()||null,
+  owner_id:f.owner||null,social:soc}};
+const setFe=(F,k,html,bad)=>{const el=F.querySelector(`[data-fe="${k}"]`);if(!el)return;el.innerHTML=html||'';el.classList.toggle('bad',!!bad);const inp=F.querySelector(`[name="${k}"]`);if(inp)inp.setAttribute('aria-invalid',bad?'true':'false')};
+/* format errors only for fields that have something typed (or all of them on submit) */
+function cfLocal(F,p,all){let ok=true;const chk=(k,bad,msg,filled)=>{if(bad&&(all||filled)){setFe(F,k,msg,true);ok=false}else if(!bad)setFe(F,k,'',false)};
+ chk('brand',!p.brand_name,t('v_brand'),false);chk('contact',!p.contact_name,t('v_contact'),false);
+ chk('phone',!phoneOk(normPhone(p.phone,p.country)),t('v_phone'),!!p.phone);
+ chk('email',!!p.email&&!emailOk(p.email),t('v_email'),!!p.email);
+ SOC.forEach(k=>chk(k,!!p.social[k]&&!handleOk(k,normHandle(k,p.social[k])),t('v_social',{p:SOC_L[k]}),!!p.social[k]));
+ return ok}
+let cfTimer=null,cfSeq=0;
+async function cfCheck(F){const p=cfData(F),seq=++cfSeq;if(!cfLocal(F,p,false))return;
+ const q={id:p.id,phone:phoneOk(normPhone(p.phone,p.country))?p.phone:null,country:p.country,email:p.email&&emailOk(p.email)?p.email:null,brand:p.brand_name,social:p.social};
+ if(!q.phone&&!q.email&&!Object.keys(q.social).length&&p.brand_name.length<3)return;
+ const chk=$('#cfchk');if(chk)chk.textContent=t('checking');
+ try{const d=await rpc('client_check',{p:q});if(seq!==cfSeq||!F.isConnected)return;showDups(F,d||[])}catch(e){}finally{if(chk&&seq===cfSeq)chk.textContent=''}}
+function showDups(F,d){const by={};d.forEach(x=>{by[x.field]=x});
+ ['phone','email',...SOC].forEach(k=>{if(by[k])setFe(F,k,dupMsg(by[k],true),true);else{const el=F.querySelector(`[data-fe="${k}"]`);if(el?.classList.contains('bad')&&el.dataset.dup)setFe(F,k,'',false)}
+  const el=F.querySelector(`[data-fe="${k}"]`);if(el)el.dataset.dup=by[k]?'1':''});
+ const b=F.querySelector('[data-fe="brand"]');if(b){if(by.brand){b.innerHTML=dupMsg(by.brand,true);b.classList.remove('bad');b.classList.add('warn')}else if(b.classList.contains('warn')){b.innerHTML='';b.classList.remove('warn')}}}
+document.addEventListener('input',e=>{const F=e.target.closest?.('#cf');if(!F)return;clearTimeout(cfTimer);cfTimer=setTimeout(()=>cfCheck(F),450)});
+document.addEventListener('change',e=>{const F=e.target.closest?.('#cf');if(F&&e.target.name==='country'){clearTimeout(cfTimer);cfCheck(F)}});
+
+async function submitClient(F,showErr){const p=cfData(F);showErr('');
+ if(!cfLocal(F,p,true)){showErr(t('d_fix'));F.querySelector('[aria-invalid=true]')?.focus();return}
+ try{const r=await rpc('save_client',{p});
+  const fresh=await api(`clients?select=${CLIENT_SEL}&id=eq.${qv(r.id)}`);putClient(mapClient(fresh[0]));
+  closeO();toast(p.id?t('cSaved'):t('cAdded'));loadDash().then(()=>{if(S.view==='dashboard')render()}).catch(()=>{});if(S.view==='clients')loadClientsPage(true);
+ }catch(err){
+  if(err.code==='23505'){const d=dupList(err);if(d.length){showDups(F,d);showErr(t('d_block'));return}}
+  if(err.code==='22023'){const k=fieldOf(err.message);if(k){setFe(F,k,valMsg(err.message),true);F.querySelector(`[name="${k}"]`)?.focus()}}
+  showErr(err.code==='40001'?t('cConflict'):errText(err))}}
+
+/* --- client drawer: every visit gets its own quotation and proposal --- */
 async function openClient(id){const L=S.lang;let c=CMAP[id];if(!c)c=await ensureClient(id);if(!c)return;
- const qs=quotes.filter(q=>q.client===id),ps=proposals.filter(p=>p.client===id);
- $('#ovl').innerHTML=`<div class="drawer"><div class="row sp"><h2 style="font-size:22px">${esc(brandL(c,L))}</h2><button class="btn sm" data-act="close">${t('close')}</button></div>
- <div class="mt2">${pill(c.status,'St')} <span class="note">· ${t('I')[c.industry]||''} · ${t('added')} ${dstr(c.created||TODAY,L)}</span></div>
- <dl class="dl mt"><dt>${t('contact')}</dt><dd>${esc(contactL(c,L))}</dd><dt>${t('col_phone')}</dt><dd dir="ltr" style="text-align:start">${esc(c.phone)}</dd><dt>${t('col_email')}</dt><dd>${esc(c.email)}</dd><dt>${t('location')}</dt><dd>${esc(cityL(c.city,L))}${c.area?(L==='ar'?'، ':', ')+esc(areaL(c,L)):''}</dd><dt>${t('col_social')}</dt><dd>${socLinks(c.soc)}</dd><dt>${t('col_owner')}</dt><dd>${esc(uname(c.owner))}</dd></dl>
+ $('#ovl').innerHTML=`<div class="drawer" data-cid="${c.id}"><div class="row sp"><h2 style="font-size:22px">${esc(brandL(c,L))}</h2><button class="btn sm" data-act="close">${t('close')}</button></div>
+ <div class="mt2">${pill(c.status,'St')} <span class="note" id="vcount"></span> <span class="note">· ${t('I')[c.industry]||''} · ${t('added')} ${dstr(c.created||TODAY,L)}</span></div>
+ <dl class="dl mt"><dt>${t('contact')}</dt><dd>${esc(contactL(c,L))}</dd><dt>${t('col_phone')}</dt><dd dir="ltr" style="text-align:start"><a href="tel:+${esc(normPhone(c.phone,c.country))}">${esc(c.phone)}</a></dd><dt>${t('col_email')}</dt><dd>${c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'—'}</dd><dt>${t('location')}</dt><dd>${esc(cityL(c.city,L))}${c.area?(L==='ar'?'، ':', ')+esc(areaL(c,L)):''}</dd><dt>${t('col_social')}</dt><dd>${socLinks(c.soc)}</dd><dt>${t('col_owner')}</dt><dd>${esc(uname(c.owner))}</dd></dl>
  <label class="f mt">${t('stage')}<select data-cs="${c.id}">${CST.map(s=>`<option value="${s}" ${s===c.status?'selected':''}>${t('St')[s]}</option>`).join('')}</select></label>
  ${isAdmin()?`<label class="f mt2">${t('assigned')}<select data-co="${c.id}">${users.filter(u=>u.active).map(u=>`<option value="${u.id}" ${u.id===c.owner?'selected':''}>${esc(uname(u.id))}</option>`).join('')}</select></label>`:''}
- <div class="row mt"><button class="btn pri" data-act="newq" data-c="${c.id}">${t('newq')}</button><button class="btn" data-act="newp" data-c="${c.id}">${t('newp')}</button><button class="btn" data-act="editc" data-id="${c.id}">${t('editClient')}</button>${isAdmin()?`<button class="btn" data-act="delc" data-id="${c.id}">${t('delClient')}</button>`:''}</div>
- <div class="sec-t">${t('quotesH')}</div>${qs.map(q=>`<div class="att"><div class="g"><b>${esc(q.no)}</b><small>${money(qTotal(q),L)}</small></div>${pill(q.status,'Qs')}<button class="btn sm" data-act="openq" data-id="${q.id}">${t('open')}</button></div>`).join('')||`<p class="note">${t('none')}</p>`}
- <div class="sec-t">${t('proposalsH')}</div>${ps.map(p=>`<div class="att"><div class="g"><b>${t('G')[p.goal]}</b><small>${esc(p.no)}</small></div><button class="btn sm" data-act="openp" data-id="${p.id}">${t('open')}</button></div>`).join('')||`<p class="note">${t('none')}</p>`}</div>`;
- $('#ovl').classList.add('show')}
-function clientForm(c){const e=c||{soc:{}},v=k=>esc(e[k]||'');
- $('#ovl').innerHTML=`<form class="modal" id="cf" data-id="${e.id||''}"><div class="row sp"><h2 style="font-size:20px">${c?t('editClient'):t('addc')}</h2><button type="button" class="btn sm" data-act="close">${t('cancel')}</button></div>
- <div class="fg mt"><label class="f">${t('f_brand')}<input name="brand" required maxlength="200" value="${v('brand')}"></label><label class="f">${t('f_brandAr')}<input name="brandAr" dir="rtl" maxlength="200" value="${v('brandAr')}"></label>
- <label class="f">${t('f_contact')}<input name="contact" required maxlength="200" value="${v('contact')}"></label><label class="f">${t('f_contact').replace(' *','')} (ع)<input name="contactAr" dir="rtl" maxlength="200" value="${v('contactAr')}"></label>
- <label class="f">${t('f_phone')}<input name="phone" required placeholder="+966 5x xxx xxxx" inputmode="tel" dir="ltr" value="${v('phone')}"></label><label class="f">${t('f_email')}<input name="email" type="email" dir="ltr" value="${v('email')}"></label>
- <label class="f">${t('f_industry')}<select name="industry">${Object.entries(t('I')).map(([k,x])=>`<option value="${k}" ${e.industry===k?'selected':''}>${x}</option>`).join('')}</select></label><label class="f">${t('f_city')}<input name="city" placeholder="Riyadh" value="${v('city')}"></label>
- <label class="f">${t('f_area')}<input name="area" value="${v('area')}"></label><label class="f">${t('f_area')} (ع)<input name="areaAr" dir="rtl" value="${v('areaAr')}"></label>
- ${isAdmin()&&!c?`<label class="f">${t('f_owner')}<select name="owner">${users.filter(u=>u.active).map(u=>`<option value="${u.id}" ${u.id===me().id?'selected':''}>${esc(uname(u.id))}</option>`).join('')}</select></label>`:''}</div>
- <div class="sec-t">${t('socialH')}</div><div class="fg">${['instagram','tiktok','snapchat','website'].map(k=>`<label class="f">${{instagram:'Instagram',tiktok:'TikTok',snapchat:'Snapchat',website:'Website'}[k]}<input name="${k}" dir="ltr" value="${esc(e.soc?.[k]||'')}" placeholder="${k==='website'?'brand.sa':'brandname'}"></label>`).join('')}</div>
- <p class="aerr" id="cferr" role="alert"></p><div class="row mt"><button class="btn pri" type="submit">${c?t('saveChanges'):t('saveClient')}</button></div></form>`;
- $('#ovl').classList.add('show');$('#cf input').focus()}
-const closeO=()=>{$('#ovl').classList.remove('show');$('#ovl').innerHTML=''};
+ <div class="row mt"><button class="btn pri" data-act="newq" data-c="${c.id}">${t('newVisit')}</button><button class="btn" data-act="editc" data-id="${c.id}">${t('editClient')}</button>${isAdmin()?`<button class="btn" data-act="delc" data-id="${c.id}">${t('delClient')}</button>`:''}</div>
+ <div class="sec-t">${t('visits')}</div><div id="visits"><p class="note">${t('checking')}</p></div></div>`;
+ $('#ovl').classList.add('show');
+ try{const [qs,ps]=await Promise.all([api(`quotations?select=${QUOTE_LIST}&client_id=eq.${qv(id)}&deleted_at=is.null&order=issued_on.asc,created_at.asc&limit=200`),api(`proposals?select=${PROP_LIST}&client_id=eq.${qv(id)}&deleted_at=is.null&order=created_at.asc&limit=200`)]);
+  const box=$('#visits');if(!box||$('.drawer')?.dataset.cid!==id)return;
+  const Q=(qs||[]).map(mapQuote),P=(ps||[]).map(mapProp);Q.forEach(q=>{if(!QC[q.id])QC[q.id]=q});
+  $('#vcount').textContent=Q.length>1?'· '+t('returning')+' · '+t('visitsCount',{n:Q.length}):'';
+  const prow=p=>`<div class="att"><div class="g"><b>${t('G')[p.goal]||p.goal}</b><small>${esc(p.no)}${p.file?' · '+t('upFile'):''}</small></div>${pill(p.status,'Qs')}<button class="btn sm" data-act="openp" data-id="${p.id}">${t('open')}</button></div>`;
+  const used=new Set();
+  const html=Q.slice().reverse().map((q,i)=>{const n=Q.length-i,mine=P.filter(p=>p.quote===q.id);mine.forEach(p=>used.add(p.id));
+   return `<div class="visit"><div class="row sp"><b>${t('visitN',{n})}</b><span class="note">${dstr(q.date,L)}</span></div>
+   <div class="att"><div class="g"><b>${esc(q.no)}</b><small>${money(q.total,L)}</small></div>${pill(q.status,'Qs')}<button class="btn sm" data-act="openq" data-id="${q.id}">${t('open')}</button></div>
+   ${mine.map(prow).join('')||`<button class="btn sm mt2" data-act="newp" data-c="${c.id}" data-q="${q.id}">${t('propForVisit')}</button>`}</div>`}).join('');
+  const rest=P.filter(p=>!used.has(p.id));
+  box.innerHTML=(html||`<p class="note">${t('noVisits')}</p>`)+(rest.length?`<div class="sec-t">${t('otherProps')}</div>${rest.map(prow).join('')}`:'');
+ }catch(e){const box=$('#visits');if(box)box.innerHTML=`<p class="aerr">${esc(errText(e))}</p>`}}
+
+/* --- my profile --- */
+V.profile=()=>{const u=me(),L=S.lang,k=S.dash?.kpis||{};
+ const myQ=quotes.filter(q=>q.owner===u.id),myP=proposals.filter(p=>p.owner===u.id),myC=clients.filter(c=>c.owner===u.id);
+ const won=myQ.filter(q=>q.status==='Accepted').reduce((a,q)=>a+(+qTotal(q)||0),0);
+ return `<div class="pgrid">
+ <div class="card"><div class="row" style="gap:16px;align-items:center"><span class="av lg">${esc(initials(u.name))}</span><div><h2 style="margin:0">${esc(uname(u.id))}</h2>
+  <p class="note" style="margin:4px 0 0">${esc(L==='ar'?u.titleAr||u.title:u.title)}${u.title?' · ':''}${isAdmin()?t('roleAdmin'):t('roleSales')}</p><p class="note" style="margin:2px 0 0" dir="ltr">${esc(u.email)}</p></div></div>
+  <div class="sec-t">${t('prof_stats')}</div><div class="kgrid">
+   <div class="kp"><small>${t('st_clients')}</small><b>${num(myC.length)}</b></div><div class="kp"><small>${t('st_quotes')}</small><b>${num(myQ.length)}</b></div>
+   <div class="kp"><small>${t('st_props')}</small><b>${num(myP.length)}</b></div><div class="kp"><small>${t('st_won')}</small><b>${money(won,L)}</b></div></div></div>
+ <form class="card" id="profF" novalidate><h2>${t('prof_info')}</h2><div class="fg mt2">
+  <label class="f">${t('prof_name')}<input name="full_name" required maxlength="120" autocomplete="name" value="${esc(u.name===u.email?'':u.name)}"><small class="fe" data-fe="full_name"></small></label>
+  <label class="f">${t('prof_nameAr')}<input name="full_name_ar" dir="rtl" maxlength="120" value="${esc(u.nameAr===u.name?'':u.nameAr)}"></label>
+  <label class="f">${t('prof_title')}<input name="job_title" maxlength="120" value="${esc(u.title)}"></label>
+  <label class="f">${t('prof_titleAr')}<input name="job_title_ar" dir="rtl" maxlength="120" value="${esc(u.titleAr===u.title?'':u.titleAr)}"></label>
+  <label class="f">${t('prof_phone')}<input name="phone" inputmode="tel" dir="ltr" maxlength="30" autocomplete="tel" placeholder="05x xxx xxxx" value="${esc(u.phone)}"><small class="fe" data-fe="phone"></small></label>
+  <label class="f">${t('email')}<input value="${esc(u.email)}" dir="ltr" disabled><small class="note">${t('prof_emailNote')}</small></label>
+  <label class="f">${t('prof_role')}<input value="${isAdmin()?t('roleAdmin'):t('roleSales')}" disabled></label>
+  ${u.created?`<label class="f">${t('prof_since')}<input value="${dstr(u.created,L)}" disabled></label>`:''}</div>
+  <p class="aerr" role="alert"></p><div class="row mt"><button class="btn pri" type="submit">${t('prof_save')}</button></div></form>
+ <form class="card" id="myPwF" novalidate><h2>${t('prof_pw')}</h2><p class="note">${t('prof_pwRule')}</p><div class="fg mt2">
+  <label class="f">${t('prof_pw1')}<input type="password" name="pw1" minlength="8" autocomplete="new-password" required></label>
+  <label class="f">${t('prof_pw2')}<input type="password" name="pw2" minlength="8" autocomplete="new-password" required></label></div>
+  <p class="aerr" role="alert"></p><div class="row mt"><button class="btn" type="submit">${t('prof_pw')}</button></div></form></div>`};
+
+async function submitProfile(F,showErr){const f=Object.fromEntries(new FormData(F)),u=me();showErr('');
+ const body={full_name:String(f.full_name||'').trim(),full_name_ar:String(f.full_name_ar||'').trim()||null,job_title:String(f.job_title||'').trim()||null,job_title_ar:String(f.job_title_ar||'').trim()||null,phone:String(f.phone||'').trim()||null};
+ setFe(F,'full_name','',false);setFe(F,'phone','',false);
+ if(!body.full_name){setFe(F,'full_name',t('v_contact'),true);return}
+ if(body.phone&&body.phone!==u.phone&&!phoneOk(normPhone(body.phone,'AUTO'))){setFe(F,'phone',t('v_phone'),true);return}
+ try{const r=await api(`profiles?id=eq.${qv(u.id)}&select=*`,{method:'PATCH',body,prefer:'return=representation'});
+  if(r?.[0]){const m=mapUser(r[0]),i=users.findIndex(x=>x.id===u.id);if(i>=0)users[i]=m;else users.push(m);if(S.me&&S.me.id===u.id)Object.assign(S.me,r[0])}
+  toast(t('prof_saved'));render()}
+ catch(err){if(err.code==='23505'){setFe(F,'phone',t('prof_dupPhone'),true);return}if(err.code==='22023'&&err.message==='invalid_phone'){setFe(F,'phone',t('v_phone'),true);return}showErr(errText(err))}}
+async function submitMyPw(F,showErr){const f=Object.fromEntries(new FormData(F));showErr('');const a=String(f.pw1||''),b=String(f.pw2||'');
+ if(a.length<8||!/[A-Za-z\u0600-\u06FF]/.test(a)||!/\d/.test(a)){showErr(t('prof_pwWeak'));return}
+ if(a!==b){showErr(t('prof_pwMismatch'));return}
+ try{const tk=await token();await authFetch('/user',{method:'PUT',headers:{Authorization:'Bearer '+tk},body:JSON.stringify({password:a})});F.reset();toast(t('pwSaved'))}
+ catch(err){showErr(errText(err))}}
 
 /* ================= PDF: render pages to canvas, write PDF ================= */
 const SEG={};const segs=(txt,L)=>{try{const s=SEG[L]||(SEG[L]=new Intl.Segmenter(L,{granularity:'word'}));return[...s.segment(txt)].map(x=>({s:x.segment,i:x.index}))}catch(e){const o=[];let i=0;for(const w of txt.split(/(\s+)/)){o.push({s:w,i});i+=w.length}return o}};
@@ -685,6 +886,9 @@ document.addEventListener('click',async e=>{
  const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
  try{
  if(act==='close')closeO();
+ if(act==='pickfile')$('#pfile')?.click();
+ if(act==='dlfile')await busy(a,downloadProposalFile);
+ if(act==='rmfile')await busy(a,removeProposalFile);
  if(act==='theme'){S.theme={auto:'light',light:'dark',dark:'auto'}[S.theme];try{localStorage.setItem('ic-theme',S.theme)}catch(err){}applyTheme();$$('[data-act=theme]').forEach(b=>b.outerHTML=themeBtn());toast(t('theme_'+S.theme))}
  if(act==='logout'){await signOut();S.me=null;users=[];clients=[];CMAP={__sample:CMAP.__sample};quotes=[];QC={};proposals=[];closeO();toLogin()}
  if(act==='reboot')boot();
@@ -702,7 +906,7 @@ document.addEventListener('click',async e=>{
  if(act==='newp'){if(!clients.length&&!a.dataset.c){toast(t('pickClient'));clientForm(null);return}closeO();let qid=a.dataset.q;
   if(qid==='cur'){if(!S.draft.id){toast(t('saveFirst'));return}qid=S.draft.id}
   if(qid)await fullQuote(qid);S.pd=newPD(qid);
-  if(a.dataset.c){await ensureClient(a.dataset.c);S.pd.client=a.dataset.c;S.pd.owner=cl(a.dataset.c).owner;S.pd.quote=quotes.find(q=>q.client===a.dataset.c)?.id||'';if(S.pd.quote)await fullQuote(S.pd.quote)}
+  if(a.dataset.c){await ensureClient(a.dataset.c);S.pd.client=a.dataset.c;S.pd.owner=cl(a.dataset.c).owner;S.pd.quote=(a.dataset.q&&a.dataset.q!=='cur'?a.dataset.q:'')||quotes.find(q=>q.client===a.dataset.c)?.id||'';if(S.pd.quote)await fullQuote(S.pd.quote)}
   go('proposal')}
  if(act==='openp'){closeO();await busy(a,async()=>{const p=await fullProposal(a.dataset.id);if(p){S.pd=p;go('proposal')}})}
  if(act==='gen'){S.pd.v++;generate()}
@@ -721,6 +925,7 @@ document.addEventListener('input',e=>{const x=e.target;
 });
 document.addEventListener('change',async e=>{const x=e.target;
  try{
+ if(x.id==='pfile'){const f=x.files?.[0];x.value='';uploadProposalFile(f);return}
  if(x.id==='addrate'&&x.value){const r=rates.find(z=>z.id===x.value);S.draft.items.push(r?{en:r.en,ar:r.ar,tier:r.tier,qty:1,price:r.price,rate:r.id}:{en:S.draft.lang==='ar'?'بند مخصص':'Custom item',ar:'بند مخصص',tier:'',qty:1,price:0,rate:null});x.value='';$('#items').innerHTML=itemsHtml();drawQuote();return}
  if(x.dataset.f==='client'){S.draft.client=x.value;S.draft.owner=cl(x.value).owner;drawQuote();return}
  if(x.dataset.f==='lang'){S.draft.lang=x.value;render();return}
@@ -742,19 +947,13 @@ document.addEventListener('submit',async e=>{const F=e.target;e.preventDefault()
  if(F.id==='forgotF')return busy(btn,async()=>{try{await authFetch('/recover?redirect_to='+qv(location.origin+'/'),{method:'POST',body:JSON.stringify({email:String(f.email).trim()})})}catch(err){}showErr('');F.innerHTML=`<p>${t('resetSent')}</p>`});
  if(F.id==='pwF')return busy(btn,async()=>{if(String(f.password).length<8){showErr(t('pwShort'));return}try{const tk=await token();await authFetch('/user',{method:'PUT',headers:{Authorization:'Bearer '+tk},body:JSON.stringify({password:String(f.password)})});toast(t('pwSaved'));await boot()}catch(err){showErr(t('err',{m:err.message}))}});
  if(F.id==='invF')return busy(btn,async()=>{try{await invoke('admin-users',{action:'invite',email:String(f.email).trim(),role:f.role,full_name:f.full_name||null,full_name_ar:f.full_name_ar||null,redirect_to:location.origin+'/'});F.reset();toast(t('invited',{e:f.email}))}catch(err){toast(err.code==='already_member'?t('already'):t('err',{m:err.message}))}});
- if(F.id==='cf')return busy(btn,async()=>{
-  const em=String(f.email||'').trim();if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){showErr(t('checkEmail'));return}
-  const body={brand_name:f.brand.trim(),brand_name_ar:f.brandAr.trim()||null,contact_name:f.contact.trim(),contact_name_ar:f.contactAr.trim()||null,phone:f.phone.trim(),email:em||null,industry:f.industry,city:f.city.trim()||null,district:f.area.trim()||null,district_ar:f.areaAr.trim()||null};
-  const id=F.dataset.id;
-  try{let row;
-   if(id){row=(await api(`clients?id=eq.${qv(id)}&select=id`,{method:'PATCH',body,prefer:'return=representation'}))[0];await api(`client_social_links?client_id=eq.${qv(id)}`,{method:'DELETE'})}
-   else{if(f.owner)body.owner_id=f.owner;row=(await api('clients?select=id',{method:'POST',body,prefer:'return=representation'}))[0]}
-   const links=['instagram','tiktok','snapchat','website'].map(k=>({client_id:row.id,platform:k,handle:k==='website'?String(f[k]||'').trim().replace(/^https?:\/\//,''):safeHandle(f[k])})).filter(l=>l.handle);
-   if(links.length)await api('client_social_links',{method:'POST',body:links});
-   const fresh=await api(`clients?select=${CLIENT_SEL}&id=eq.${qv(row.id)}`);putClient(mapClient(fresh[0]));
-   closeO();await loadDash();toast(t('cAdded'));if(S.view==='clients')loadClientsPage(true);else if(S.view==='dashboard')render();
-  }catch(err){showErr(err.code==='23505'?t('dupPhone'):t('err',{m:err.message}))}});
+ if(F.id==='cf')return busy(btn,()=>submitClient(F,showErr));
+ if(F.id==='profF')return busy(btn,()=>submitProfile(F,showErr));
+ if(F.id==='myPwF')return busy(btn,()=>submitMyPw(F,showErr));
 });
+document.addEventListener('dragover',e=>{const u=e.target.closest?.('#upl');if(u){e.preventDefault();u.classList.add('drag')}});
+document.addEventListener('dragleave',e=>{const u=e.target.closest?.('#upl');if(u)u.classList.remove('drag')});
+document.addEventListener('drop',e=>{const u=e.target.closest?.('#upl');if(!u)return;e.preventDefault();u.classList.remove('drag');uploadProposalFile(e.dataTransfer?.files?.[0])});
 const route=()=>{const h=location.hash.slice(1);if(S.me&&V[h]&&!['quote','proposal'].includes(h)&&h!==S.view){S.view=h;render()}};
 window.addEventListener('hashchange',route);
 document.fonts?.ready.then(()=>{if(S.me&&['quote','proposal','templates'].includes(S.view))render()});

@@ -16,7 +16,7 @@ try{const l=localStorage.getItem('ic-lang');if(l==='ar'||l==='en')S.lang=l}catch
 const SK='ic-session';
 let SESSION=null;try{SESSION=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}
 const saveSession=s=>{SESSION=s;try{s?localStorage.setItem(SK,JSON.stringify(s)):localStorage.removeItem(SK)}catch(e){}};
-const apiErr=(b,status)=>{const e=new Error(b?.msg||b?.message||b?.error_description||b?.detail||b?.error||('HTTP '+status));e.status=status;e.code=b?.code||b?.error_code||b?.error;return e};
+const apiErr=(b,status)=>{const e=new Error(b?.msg||b?.message||b?.error_description||b?.detail||b?.error||('HTTP '+status));e.status=status;e.code=b?.code||b?.error_code||b?.error;e.details=b?.details||null;e.hint=b?.hint||null;return e};
 const sessFrom=b=>({access_token:b.access_token,refresh_token:b.refresh_token,expires_at:b.expires_at||Math.floor(Date.now()/1000)+(+b.expires_in||3600),user:b.user||null});
 async function authFetch(path,opts={}){
   const r=await fetch(CFG.url+'/auth/v1'+path,{...opts,headers:{apikey:CFG.key,'Content-Type':'application/json',...(opts.headers||{})}});
@@ -35,7 +35,8 @@ async function api(path,{method='GET',body,prefer,count}={}){
   const tk=await token();if(!tk){toLogin();throw apiErr({message:'signed_out'},401)}
   const h={apikey:CFG.key,Authorization:'Bearer '+tk,'Content-Type':'application/json'},p=[];
   if(prefer)p.push(prefer);if(count)p.push('count=exact');if(p.length)h.Prefer=p.join(',');
-  const r=await fetch(CFG.url+'/rest/v1/'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined});
+  const req=()=>fetch(CFG.url+'/rest/v1/'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined});
+  let r;try{r=await req()}catch(e){if(method!=='GET')throw e;await new Promise(z=>setTimeout(z,700));r=await req()}
   if(r.status===401){saveSession(null);toLogin();throw apiErr({message:'signed_out'},401)}
   const txt=await r.text();let b=null;try{b=txt?JSON.parse(txt):null}catch(e){}
   if(!r.ok)throw apiErr(b||{},r.status);
