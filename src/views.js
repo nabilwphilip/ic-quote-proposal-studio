@@ -27,24 +27,26 @@ async function boot(){
   if(!w?.profile){toLogin('noprofile');return}
   S.me=mapUser(w.profile);S.org=w.org;
   if(!S.me.active){toLogin('inactive');return}
-  await Promise.all([loadUsers(),loadRates(),loadClientIndex(),loadQuotes(),loadProposals(),loadDash()]);
-  $('#bnav').hidden=false;const h=location.hash.slice(1);S.view=V[h]&&!['quote','proposal'].includes(h)?h:'dashboard';render();
+  const sell=['admin','sales'].includes(S.me.role);
+  await Promise.all([loadUsers(),loadLookups(),loadQueue(),sell?loadRates():null,sell?loadClientIndex():null,sell?loadQuotes():null,sell?loadProposals():null,sell?loadDash():null]);
+  $('#bnav').hidden=false;const h=location.hash.slice(1);S.view=navItems().includes(h)?h:homeView();render();
  }catch(e){if(e.status===401)return;$('#view').innerHTML=`<div class="card"><p>${esc(t('err',{m:e.message}))}</p><button class="btn" data-act="reboot">${t('retry')}</button></div>`}}
 async function refreshLists(){try{await Promise.all([loadQuotes(),loadProposals(),loadDash()])}catch(e){fail(e)}}
 
 /* ================= shell ================= */
-const NAV=[['dashboard'],['clients'],['quotes'],['proposals'],['templates',1],['team',1],['profile']];
+const NAV=[['dashboard'],['clients'],['quotes'],['proposals'],['templates',1],['team',1],['profile']];/* superseded by NAVR in crm.js */
 function go(v){S.view=v;S.pane='ed';if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 function setLang(l){S.lang=l;try{localStorage.setItem('ic-lang',l)}catch(e){}if(S.me&&!$('#app').hidden)render();else toLogin(authMode)}
 function render(){
  if(!S.me)return;const L=S.lang;document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';
- if(['templates','team'].includes(S.view)&&!isAdmin())S.view='dashboard';
+ if(!['quote','proposal'].includes(S.view)&&!navItems().includes(S.view))S.view=homeView();
+ if(['quote','proposal'].includes(S.view)&&!R('admin','sales'))S.view=homeView();
  if(S.view==='quote'&&!S.draft)S.view='quotes';if(S.view==='proposal'&&!S.pd)S.view='proposals';
- const cur={quote:'quotes',proposal:'proposals'}[S.view]||S.view,items=NAV.filter(n=>!n[1]||isAdmin());
- $('#nav').innerHTML=items.map(([k,a])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span>${a?`<span class="ad">${t('admin')}</span>`:''}</a>`).join('');
- $('#bnav').innerHTML=items.filter(([k])=>k!=='profile').map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span></a>`).join('');
- $('#me').innerHTML=`<a href="#profile" class="av" title="${t('nav_profile')}">${esc(initials(me().name))}</a><span><b>${esc(uname(me().id))}</b>${isAdmin()?t('seesAll'):t('seesOwn')}</span><button class="x" data-act="logout" title="${t('signOut')}" aria-label="${t('signOut')}">${ic('out')}</button>`;
- $('#themeSlot').innerHTML=themeBtn();$('#who').innerHTML=`<a href="#profile" class="av sm" title="${t('nav_profile')}" aria-label="${t('nav_profile')}">${esc(initials(me().name))}</a><span class="wn">${esc(uname(me().id))} · ${isAdmin()?t('roleAdmin'):t('roleSales')}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`;
+ const cur={quote:'quotes',proposal:'proposals'}[S.view]||S.view,items=navItems().map(k=>[k]),bd=k=>{const n=badgeFor(k);return n?`<span class="nb">${n>99?'99+':n}</span>`:''};
+ $('#nav').innerHTML=items.map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span>${bd(k)}</a>`).join('');
+ $('#bnav').innerHTML=items.filter(([k])=>k!=='profile'&&!['templates','team','insights'].includes(k)).slice(0,5).map(([k])=>`<a href="#${k}" class="${cur===k?'on':''}">${ic(k)}<span>${t('nav_'+k)}</span>${bd(k)}</a>`).join('');
+ $('#me').innerHTML=`<a href="#profile" class="av" title="${t('nav_profile')}">${esc(initials(me().name))}</a><span><b>${esc(uname(me().id))}</b>${roleL(role())}</span><button class="x" data-act="logout" title="${t('signOut')}" aria-label="${t('signOut')}">${ic('out')}</button>`;
+ $('#themeSlot').innerHTML=themeBtn();$('#who').innerHTML=`<a href="#profile" class="av sm" title="${t('nav_profile')}" aria-label="${t('nav_profile')}">${esc(initials(me().name))}</a><span class="wn">${esc(uname(me().id))} · ${roleL(role())}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`;
  $$('.top .seg button').forEach(b=>b.classList.toggle('on',b.dataset.lang===L));
  $('#ttl').textContent=t('t_'+S.view);
  $('#view').innerHTML=V[S.view]();
@@ -112,9 +114,9 @@ V.templates=()=>`<p class="demo">${t('tplNote')}</p>
  <div class="dgrid"><div class="card"><h2>${t('rateCard')}</h2><table class="mt2"><tbody>${rates.map(r=>`<tr><td>${esc(r[S.lang])}</td><td class="n" style="width:140px"><input type="number" min="0" step="50" data-rate="${r.id}" value="${r.price}" aria-label="${t('price')}" style="min-height:40px;text-align:end"></td></tr>`).join('')}</tbody></table></div>
  <div class="card"><h2>${t('structure')}</h2><ol class="order mt2">${D[S.lang].SEC.map(s=>`<li>${s}</li>`).join('')}</ol></div></div>`;
 V.team=()=>{const L=S.lang,d=S.dash||{},reps=d.reps||[];return `<div class="card"><h2>${t('invite')}</h2><form id="invF" class="fg mt2"><label class="f">${t('email')}<input type="email" name="email" required dir="ltr"></label><label class="f">${t('f_contact').replace(' *','')}<input name="full_name"></label><label class="f">${t('f_contact').replace(' *','')} (ع)<input name="full_name_ar" dir="rtl"></label>
- <label class="f">${t('roleL')}<select name="role"><option value="sales">${t('roleSales')}</option><option value="admin">${t('roleAdmin')}</option></select></label><div style="align-self:end"><button class="btn pri" type="submit">${t('inviteSend')}</button></div></form><p class="note mt2">${t('teamNote2')}</p></div>
+ <label class="f">${t('roleL')}<select name="role">${ROLES.slice().reverse().map(r=>`<option value="${r}">${roleL(r)} — ${t('roleDesc_'+r)}</option>`).join('')}</select></label><div style="align-self:end"><button class="btn pri" type="submit">${t('inviteSend')}</button></div></form><p class="note mt2">${t('teamNote2')}</p></div>
  <div class="card mt" style="padding:6px 14px"><table class="stack"><thead><tr><th>${t('col_owner')}</th><th>${t('roleL')}</th><th>${t('status')}</th><th class="n">${t('col_clients')}</th><th class="n">${t('col_pipe')}</th><th class="n">${t('col_won')}</th></tr></thead><tbody>${users.map(u=>{const r=reps.find(x=>x.id===u.id)||{};const self=u.id===me().id;return `<tr><td><b>${esc(uname(u.id))}</b>${self?` <span class="note">(${t('you')})</span>`:''}<br><span class="note" dir="ltr">${esc(u.email)}</span></td>
- <td><select class="selS" data-role="${u.id}" ${self?'disabled':''} aria-label="${t('roleL')}"><option value="sales" ${u.role==='sales'?'selected':''}>${t('roleSales')}</option><option value="admin" ${u.role==='admin'?'selected':''}>${t('roleAdmin')}</option></select></td>
+ <td><select class="selS" data-role="${u.id}" ${self?'disabled':''} aria-label="${t('roleL')}">${ROLES.map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${roleL(r)}</option>`).join('')}</select></td>
  <td><select class="selS" data-active="${u.id}" ${self?'disabled':''} aria-label="${t('status')}"><option value="1" ${u.active?'selected':''}>${t('active')}</option><option value="0" ${!u.active?'selected':''}>${t('inactive')}</option></select></td>
  <td class="n">${num(r.clients||0)}</td><td class="n"><b>${mUI(r.pipeline||0,L)}</b></td><td class="n">${money(r.won||0,L)}</td></tr>`}).join('')}</tbody></table></div>`};
 

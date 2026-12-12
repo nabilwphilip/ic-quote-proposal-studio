@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
   if (b?.action !== "invite") return json({ error: "unknown_action" }, 400);
   const email = String(b.email ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "bad_email" }, 400);
-  const role = b.role === "admin" ? "admin" : "sales";
+  const ROLES = ["admin", "data_entry", "auditor", "tele_sales", "sales"];
+  const role = ROLES.includes(b.role) ? b.role : "sales";
   const redirectTo = typeof b.redirect_to === "string" && /^https:\/\//.test(b.redirect_to) ? b.redirect_to : undefined;
 
   const { data: exists } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();

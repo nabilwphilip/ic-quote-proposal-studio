@@ -38,7 +38,8 @@ const SOC_L={instagram:'Instagram',tiktok:'TikTok',snapchat:'Snapchat',x:'X',web
 function normPhone(p,cc){let d=String(p||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);cc=cc||'SA';
  if((cc==='SA'||cc==='AUTO')&&/^05\d{8}$/.test(d))return'966'+d.slice(1);
  if(cc==='SA'&&/^5\d{8}$/.test(d))return'966'+d;
- if(cc==='SA'&&/^01[1-9]\d{6}$/.test(d))return'966'+d.slice(1);
+ if(cc==='SA'&&/^01[1-9]\d{7}$/.test(d))return'966'+d.slice(1);
+ if(cc==='SA'&&/^(800|9200)\d{5,7}$/.test(d))return'966'+d;
  if((cc==='EG'||cc==='AUTO')&&/^01[0125]\d{8}$/.test(d))return'20'+d.slice(1);
  if(cc==='EG'&&/^1[0125]\d{8}$/.test(d))return'20'+d;
  if(cc==='EG'&&/^0[2-9]\d{7,8}$/.test(d))return'20'+d.slice(1);
@@ -92,7 +93,7 @@ const cfData=F=>{const f=Object.fromEntries(new FormData(F)),soc={};SOC.forEach(
  return{id:F.dataset.id||null,updated_at:F.dataset.upd||null,brand_name:String(f.brand||'').trim(),brand_name_ar:String(f.brandAr||'').trim()||null,contact_name:String(f.contact||'').trim(),contact_name_ar:String(f.contactAr||'').trim()||null,
   phone:String(f.phone||'').trim(),country:f.country||'SA',email:String(f.email||'').trim().toLowerCase()||null,industry:f.industry,city:String(f.city||'').trim()||null,district:String(f.area||'').trim()||null,district_ar:String(f.areaAr||'').trim()||null,
   owner_id:f.owner||null,social:soc}};
-const setFe=(F,k,html,bad)=>{const el=F.querySelector(`[data-fe="${k}"]`);if(!el)return;el.innerHTML=html||'';el.classList.toggle('bad',!!bad);const inp=F.querySelector(`[name="${k}"]`);if(inp)inp.setAttribute('aria-invalid',bad?'true':'false')};
+const setFe=(F,k,html,bad)=>{const el=F.querySelector(`[data-fe="${k}"]`);if(!el)return;el.innerHTML=html||'';el.classList.toggle('bad',!!bad);const inp=F.querySelector(`[name="${k}"]`)||F.querySelector(`[data-bf="${k}"]`)||F.querySelector(`[data-bf="${k}.phone"]`)||F.querySelector(`[data-bf="social.${k}"]`);if(inp)inp.setAttribute('aria-invalid',bad?'true':'false')};
 /* format errors only for fields that have something typed (or all of them on submit) */
 function cfLocal(F,p,all){let ok=true;const chk=(k,bad,msg,filled)=>{if(bad&&(all||filled)){setFe(F,k,msg,true);ok=false}else if(!bad)setFe(F,k,'',false)};
  chk('brand',!p.brand_name,t('v_brand'),false);chk('contact',!p.contact_name,t('v_contact'),false);
@@ -153,7 +154,7 @@ V.profile=()=>{const u=me(),L=S.lang,k=S.dash?.kpis||{};
  const won=myQ.filter(q=>q.status==='Accepted').reduce((a,q)=>a+(+qTotal(q)||0),0);
  return `<div class="pgrid">
  <div class="card"><div class="row" style="gap:16px;align-items:center"><span class="av lg">${esc(initials(u.name))}</span><div><h2 style="margin:0">${esc(uname(u.id))}</h2>
-  <p class="note" style="margin:4px 0 0">${esc(L==='ar'?u.titleAr||u.title:u.title)}${u.title?' · ':''}${isAdmin()?t('roleAdmin'):t('roleSales')}</p><p class="note" style="margin:2px 0 0" dir="ltr">${esc(u.email)}</p></div></div>
+  <p class="note" style="margin:4px 0 0">${esc(L==='ar'?u.titleAr||u.title:u.title)}${u.title?' · ':''}${roleL(role())}</p><p class="note" style="margin:2px 0 0" dir="ltr">${esc(u.email)}</p></div></div>
   <div class="sec-t">${t('prof_stats')}</div><div class="kgrid">
    <div class="kp"><small>${t('st_clients')}</small><b>${num(myC.length)}</b></div><div class="kp"><small>${t('st_quotes')}</small><b>${num(myQ.length)}</b></div>
    <div class="kp"><small>${t('st_props')}</small><b>${num(myP.length)}</b></div><div class="kp"><small>${t('st_won')}</small><b>${money(won,L)}</b></div></div></div>
@@ -164,7 +165,7 @@ V.profile=()=>{const u=me(),L=S.lang,k=S.dash?.kpis||{};
   <label class="f">${t('prof_titleAr')}<input name="job_title_ar" dir="rtl" maxlength="120" value="${esc(u.titleAr===u.title?'':u.titleAr)}"></label>
   <label class="f">${t('prof_phone')}<input name="phone" inputmode="tel" dir="ltr" maxlength="30" autocomplete="tel" placeholder="05x xxx xxxx" value="${esc(u.phone)}"><small class="fe" data-fe="phone"></small></label>
   <label class="f">${t('email')}<input value="${esc(u.email)}" dir="ltr" disabled><small class="note">${t('prof_emailNote')}</small></label>
-  <label class="f">${t('prof_role')}<input value="${isAdmin()?t('roleAdmin'):t('roleSales')}" disabled></label>
+  <label class="f">${t('prof_role')}<input value="${roleL(role())}" disabled></label>
   ${u.created?`<label class="f">${t('prof_since')}<input value="${dstr(u.created,L)}" disabled></label>`:''}</div>
   <p class="aerr" role="alert"></p><div class="row mt"><button class="btn pri" type="submit">${t('prof_save')}</button></div></form>
  <form class="card" id="myPwF" novalidate><h2>${t('prof_pw')}</h2><p class="note">${t('prof_pwRule')}</p><div class="fg mt2">
